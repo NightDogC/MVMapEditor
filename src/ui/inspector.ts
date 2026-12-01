@@ -1,5 +1,5 @@
 /* Inspector: edit whatever is selected. */
-import type { Room, Door, Key, Lock, Structure, EdgeStruct, Stamp, StampAnchor, StampType, Note, ElementLayer } from "../model/types.ts";
+import type { Room, Door, Key, Lock, Structure, EdgeStruct, Stamp, StampAnchor, StampType, Note, ElementLayer, Direction, Pt } from "../model/types.ts";
 import { AREA_COLORS, LOCK_COLORS, STRUCT_COLORS, NOTE_COLORS, STAMP_EMOJI, pickEmoji } from "../model/constants.ts";
 import {
   S, requestDraw, pushUndo, commit, selExists, activeRoom, areaById, lockById, keyById, roomById, structById, edgeStructById,
@@ -9,9 +9,9 @@ import { scheduleSave } from "../state/persist.ts";
 import { roomBBox, edgeCells, markerCell, deleteRoom, deleteDoor, deleteKey, deleteLock, createLock } from "../state/rooms.ts";
 import {
   sT, eT, cT, structArea, selPiece, deleteSelPiece, deleteStruct, deleteEdgeStruct, deleteStamp, removeStampPoint, deleteNote,
-  bandThickness, setSegThickness, dropThickness,
+  bandThickness, setSegThickness, setSegDir, dropThickness,
 } from "../state/layers.ts";
-import { quantizeThickness } from "../model/doc.ts";
+import { quantizeThickness, setEdgeT } from "../model/doc.ts";
 import { orderScope, reorderSel } from "../state/order.ts";
 import { bbox } from "../geom/region.ts";
 import { segLength, distToSeg2 } from "../geom/segs.ts";
@@ -449,8 +449,9 @@ function bindTypeField(it: Structure | EdgeStruct | Stamp, layer: ElementLayer):
     pushUndo();
     for (const k of Object.keys(it)) if (!(k in next)) delete (it as unknown as Record<string, unknown>)[k]; // the choose* functions drop keys to clear them
     Object.assign(it, next);
-    // segment thicknesses belong to band edges only
+    // segment thicknesses belong to band edges only; segments that lost their direction may merge again
     if (layer === "edge" && bandThickness(it as EdgeStruct) == null) dropThickness(it as EdgeStruct);
+    else if (layer === "edge") setEdgeT(it as EdgeStruct, eT(it as EdgeStruct));
     commit();
   };
   $<Sl>("#i-type").onchange = (e) => apply(UE.chooseType(it, layer, (e.target as Sl).value, vocab));
@@ -481,7 +482,7 @@ function bindAnchorField(st: Stamp): void {
   };
 }
 
-/** The straight segment of a band edge picked on the map (S.sel.at lies on it), or null. */
+/** The straight segment of an edge structure picked on the map (S.sel.at lies on it), or null. */
 function pickedSeg(es: EdgeStruct) {
   const at = S.sel && S.sel.type === "edge" && S.sel.id === es.id ? S.sel.at : null;
   return at ? eT(es).find((g) => distToSeg2(g, at.x, at.y) < 1) || null : null;
@@ -518,6 +519,71 @@ function bindThicknessField(es: EdgeStruct): void {
   };
 }
 
+/** How a direction reads in the UI: the arrow drawn on the map, 中文 English. */
+const DIR_TEXT: Record<Direction, string> = { R: "→ 右 Right", L: "← 左 Left", U: "↑ 上 Up", D: "↓ 下 Down" };
+
+/** The element's directions (its type's), or null when it has none. */
+const allowedDirs = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.directionsOfType(UE.elementTypeOf(el, layer, vocabOf(S.doc)));
+
+/** A "方向 Direction" dropdown with the allowed directions, `cur` picked, plus `after` (a button). */
+function dirSelect(allowed: Direction[], cur: Direction, after = ""): string {
+  return `<div class="inline"><select id="i-dir" style="flex:1 1 0;min-width:0">
+      ${allowed.map((d) => `<option value="${d}" ${d === cur ? "selected" : ""}>${DIR_TEXT[d]}${d === allowed[0] ? " · 默认" : ""}</option>`).join("")}
+    </select>${after}</div>`;
+}
+
+/** "方向 Direction" of an edge whose type declares directions: the direction of the segment picked on the map, which
+    only that segment takes; "整片都用这个方向" gives it to every segment of the selected piece. Nothing for other types. */
+function directionFieldEdge(es: EdgeStruct): string {
+  const allowed = allowedDirs(es, "edge");
+  if (!allowed) return "";
+  const g = pickedSeg(es);
+  if (!g) return `<div class="fld"><label>方向 Direction</label><div class="meta">Click one straight segment on the map to see and change its direction. Default ${DIR_TEXT[allowed[0]]}.</div></div>`;
+  return `<div class="fld"><label>方向 Direction</label>
+    ${dirSelect(allowed, UE.dirOf(g, allowed)!, `<button class="btn" id="i-dir-all" style="flex:0 0 auto;white-space:nowrap" title="Every segment of the selected piece takes this direction">整片都用这个方向</button>`)}
+    <div class="meta">This straight segment only</div></div>`;
+}
+function bindDirectionFieldEdge(es: EdgeStruct): void {
+  const sel = q<Sl>("#i-dir");
+  const allowed = allowedDirs(es, "edge");
+  if (!sel || !allowed) return;
+  const value = () => UE.storedDir(sel.value as Direction, allowed);
+  sel.onchange = () => {
+    const g = pickedSeg(es);
+    if (!g) return void renderInspector();
+    pushUndo();
+    setSegDir(es, [g], value());
+    commit();
+  };
+  $("#i-dir-all").onclick = () => {
+    const pc = selPiece();
+    if (!pc || pc.kind !== "edge") return;
+    pushUndo();
+    setSegDir(es, pc.segs, value());
+    commit();
+  };
+}
+
+/** "方向 Direction" of a stamp whose type declares directions: the direction of the copy picked on the map. */
+function directionFieldStamp(st: Stamp, pt: Pt | null): string {
+  const allowed = allowedDirs(st, "stamp");
+  if (!allowed) return "";
+  if (!pt) return `<div class="fld"><label>方向 Direction</label><div class="meta">Each copy has its own direction: click a copy on the map to change it. Default ${DIR_TEXT[allowed[0]]}.</div></div>`;
+  return `<div class="fld"><label>方向 Direction · this copy</label>${dirSelect(allowed, UE.dirOf(pt, allowed)!)}</div>`;
+}
+function bindDirectionFieldStamp(st: Stamp, pt: Pt | null): void {
+  const sel = q<Sl>("#i-dir");
+  const allowed = allowedDirs(st, "stamp");
+  if (!sel || !allowed || !pt) return;
+  sel.onchange = () => {
+    pushUndo();
+    const dir = UE.storedDir(sel.value as Direction, allowed);
+    if (dir) pt.dir = dir;
+    else delete pt.dir;
+    commit();
+  };
+}
+
 /** Shared inspector for structures and edge structures — both are a named, coloured set. */
 function inspectLayerItem(host: HTMLElement, it: Structure | EdgeStruct, isEdge: boolean): void {
   const col = structColor(it);
@@ -545,7 +611,7 @@ function inspectLayerItem(host: HTMLElement, it: Structure | EdgeStruct, isEdge:
       isEdge ? "One-way platform, ledge…" : "Breakable wall, hidden wall, lever…"
     }" /></div>
     ${typeField(it, isEdge ? "edge" : "structure")}
-    ${isEdge ? thicknessField(it as EdgeStruct) : ""}
+    ${isEdge ? thicknessField(it as EdgeStruct) + directionFieldEdge(it as EdgeStruct) : ""}
     <div class="fld"><label>Colour</label>${colorChips(STRUCT_COLORS, it.color, "scolor")}
       <div class="color-row"><input type="color" id="i-ccolor" value="${/^#[0-9a-f]{6}$/i.test(col) ? col : "#b8c0cc"}" /><span>Custom colour</span></div>
     </div>
@@ -570,7 +636,10 @@ function inspectLayerItem(host: HTMLElement, it: Structure | EdgeStruct, isEdge:
     scheduleSave();
   };
   bindTypeField(it, isEdge ? "edge" : "structure");
-  if (isEdge) bindThicknessField(it as EdgeStruct);
+  if (isEdge) {
+    bindThicknessField(it as EdgeStruct);
+    bindDirectionFieldEdge(it as EdgeStruct);
+  }
   undoOnFocus(q("#i-name"), q("#i-notes"), q("#i-ccolor"));
   host.querySelectorAll<HTMLElement>("[data-scolor]").forEach((b2) => {
     b2.onclick = () => {
@@ -683,6 +752,7 @@ function inspectStamp(host: HTMLElement, st: Stamp): void {
     <div class="fld"><label>Name</label><input type="text" id="i-name" value="${esc(st.name)}" placeholder="Save point, boss, chest…" /></div>
     ${typeField(st, "stamp")}
     ${anchorField(st)}
+    ${directionFieldStamp(st, pt)}
     <div class="fld"><label>Emoji</label>
       <input type="text" id="i-emoji" value="${esc(st.emoji)}" placeholder="One emoji (Win + .)" autocomplete="off" spellcheck="false" />
       <div class="emoji-grid" style="margin-top:4px">${STAMP_EMOJI.map((e) => `<button data-emoji="${esc(e)}" class="${e === st.emoji ? "on" : ""}">${e}</button>`).join("")}</div>
@@ -722,6 +792,7 @@ function inspectStamp(host: HTMLElement, st: Stamp): void {
     };
   bindTypeField(st, "stamp");
   bindAnchorField(st);
+  bindDirectionFieldStamp(st, pt);
   // exactly one emoji: typing or pasting replaces the current one, anything else is dropped
   const emo = $<In>("#i-emoji");
   emo.addEventListener("focus", () => emo.select());
