@@ -209,6 +209,41 @@
     return band ? band.thickness : null;
   }
 
+  /* ── directions ───────────────────────────────────────────────────
+     A type may declare `directions`: the directions its elements can face, a non-empty list of distinct R / L / U / D
+     (right, left, up, down on the map), the first one the default. Structure / edge types declare them in mvmap-types.js,
+     stamp types in the document's stampCategories (ticked in the category panel). A type without a declaration has no
+     directions. Each item of an element (stamp points[], edge segs[], structure rects[]) may carry `dir`; without one it
+     has its type's default. A `dir` that isn't one of R / L / U / D ("unknown"), isn't in the type's directions
+     ("notAllowed"), or is on an item whose type declares none ("noDirections") is a format error: reported when a file
+     is loaded and dropped, so the item takes the default. The UE importer applies the same rules and stops on such a
+     file; both test test/direction-cases.json. */
+
+  const DIRECTIONS = ["R", "L", "U", "D"];
+  const isDirection = (v) => DIRECTIONS.includes(v);
+
+  /** Whether `v` is a valid declaration: a non-empty list of distinct directions. */
+  const isDirectionDecl = (v) => Array.isArray(v) && v.length > 0 && v.every(isDirection) && new Set(v).size === v.length;
+
+  /** A type's directions, or null when it declares none (or a malformed declaration). */
+  const directionsOfType = (t) => (t && isDirectionDecl(t.directions) ? t.directions : null);
+
+  /** The default direction of a declaration (its first), or null for none. */
+  const defaultDirection = (allowed) => (allowed ? allowed[0] : null);
+
+  /** What is wrong with an item's `dir` under `allowed` (a type's directions, null for none): null when nothing (no
+      `dir` field at all is fine), else "unknown", "notAllowed" or "noDirections". A dir field that is present counts
+      as written, null included. */
+  function dirProblem(item, allowed) {
+    if (!item || !("dir" in item)) return null;
+    if (!isDirection(item.dir)) return "unknown";
+    if (!allowed) return "noDirections";
+    return allowed.includes(item.dir) ? null : "notAllowed";
+  }
+
+  /** An item's direction under `allowed`: its own when valid, else the default; null when the type has none. */
+  const dirOf = (item, allowed) => (allowed ? (dirProblem(item, allowed) === null && item && "dir" in item ? item.dir : allowed[0]) : null);
+
   /** The submenu a stamp type is shown in, or null (none, or a submenu id the categories don't have). */
   const submenuOfType = (vocab, t) => (t && t.submenu != null ? findIn(vocab.stamp.submenus, t.submenu) : null);
 
@@ -758,5 +793,6 @@
     typesForLayer, elementTypeOf, isBandType, bandThicknessOf, migrateTypeIds, defaultElementName, chooseType, manualMarkOf,
     typePickerSections, stampCategorySections, submenuOfType, tiersOfType, tierOf, autoNameOf, chooseTier, elementStatusOf, statusLabelOf,
     STAMP_ANCHORS, defaultStampAnchor, isStampAnchorLocked, stampAnchorOf, migrateStampAnchors,
+    DIRECTIONS, isDirectionDecl, directionsOfType, defaultDirection, dirProblem, dirOf,
   };
 });
