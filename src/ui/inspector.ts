@@ -523,7 +523,7 @@ function bindThicknessField(es: EdgeStruct): void {
 const DIR_TEXT: Record<Direction, string> = { R: "→ 右 Right", L: "← 左 Left", U: "↑ 上 Up", D: "↓ 下 Down" };
 
 /** The element's directions (its type's), or null when it has none. */
-const allowedDirs = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.directionsOfType(UE.elementTypeOf(el, layer, vocabOf(S.doc)));
+const allowedDirs = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.allowedDirsOf(el, layer, vocabOf(S.doc));
 
 /** A "方向 Direction" dropdown with the allowed directions, `cur` picked, plus `after` (a button). */
 function dirSelect(allowed: Direction[], cur: Direction, after = ""): string {

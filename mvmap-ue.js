@@ -588,6 +588,7 @@
   function chooseType(el, layer, typeId, vocab) {
     return withAllowedDirs(chooseTypeFields(el, layer, typeId, vocab), layer, vocab);
   }
+  /** chooseType without the direction repair: type, tier, name, colour, emoji, anchor. */
   function chooseTypeFields(el, layer, typeId, vocab) {
     const out = Object.assign({}, el);
     const oldType = elementTypeOf(el, layer, vocab);
@@ -894,6 +895,6 @@
     typesForLayer, elementTypeOf, isBandType, bandThicknessOf, migrateTypeIds, defaultElementName, chooseType, manualMarkOf,
     typePickerSections, stampCategorySections, submenuOfType, tiersOfType, tierOf, autoNameOf, chooseTier, elementStatusOf, statusLabelOf,
     STAMP_ANCHORS, defaultStampAnchor, isStampAnchorLocked, stampAnchorOf, migrateStampAnchors,
-    DIRECTIONS, isDirectionDecl, directionsOfType, defaultDirection, dirProblem, dirOf, storedDir, directionProblems,
+    DIRECTIONS, isDirectionDecl, directionsOfType, defaultDirection, dirProblem, dirOf, storedDir, allowedDirsOf, directionProblems,
   };
 });

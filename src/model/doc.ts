@@ -40,8 +40,9 @@ export function quantizeThickness(t: number): number | undefined {
 /** The thickness `t` (band edges) is in cells on both sides; the direction `dir` goes along. */
 export const segToT = (s: Seg): TSeg => seg(toT(s.x1), toT(s.y1), toT(s.x2), toT(s.y2), s.t, s.dir);
 export const segFromT = (s: TSeg): Seg => seg(fromT(s.x1), fromT(s.y1), fromT(s.x2), fromT(s.y2), s.t, s.dir);
-/** A `dir` as loaded: kept when it is one of R / L / U / D. Whether the item's type allows it is checked after the
-    types are known (mvmap-ue.js cleanDirections). */
+/** A `dir` as loaded: kept when it is one of R / L / U / D (spelled out here, not taken from mvmap-ue.js DIRECTIONS:
+    this module stays free of the browser globals so node tests can load it). Whether the item's type allows it is
+    checked after the types are known (mvmap-ue.js cleanDirections). */
 const loadedDir = (v: unknown): Direction | undefined => (v === "R" || v === "L" || v === "U" || v === "D" ? v : undefined);
 export const structT = (st: Structure): TRect[] => st.rects.map(rectToT);
 export const setStructT = (st: Structure, rs: TRect[]): void => void (st.rects = normalize(rs).map(rectFromT));

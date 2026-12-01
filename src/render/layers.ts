@@ -38,7 +38,7 @@ function drawDirArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir
   ctx.fill();
 }
 /** The directions of an edge structure's / stamp's type, or null. */
-const allowedDirsOf = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.directionsOfType(UE.elementTypeOf(el, layer, vocabOf(S.doc)));
+const allowedDirsOf = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.allowedDirsOf(el, layer, vocabOf(S.doc));
 
 const outlines = new WeakMap<object, TLine[]>();
 function outlineOf(rects: TRect[]): TLine[] {

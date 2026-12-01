@@ -130,6 +130,7 @@ export interface UEApi {
   dirProblem(item: { dir?: unknown }, allowed: Direction[] | null): "unknown" | "notAllowed" | "noDirections" | null;
   dirOf(item: { dir?: unknown }, allowed: Direction[] | null): Direction | null;
   storedDir(dir: Direction, allowed: Direction[]): Direction | undefined;
+  allowedDirsOf(el: Typed, layer: ElementLayer, vocab: Vocab): Direction[] | null;
   directionProblems(doc: unknown, typesFile: TypesFile): string[];
 }
 
