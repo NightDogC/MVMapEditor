@@ -42,6 +42,11 @@
                     { thickness: 默认厚度（格） }。每条线段可以有自己的厚度（segs[].t，格），不写时用这里的默认值。
                     编辑器按 mvmap-ue.js 的 isBandType / bandThicknessOf 判断；带状边和别的 Edge 互不扣除。
                     哪一侧算空、拐角怎么拼接见 src/geom/band.ts，UE 导入器照同一套规则生成
+         directions - （可选）允许的方向：R / L / U / D（地图上的右、左、上、下）里不重复的几个，有顺序，第一个是默认值。
+                    声明了的类型，每条线段（segs[].dir）、每个矩形（rects[].dir）可以有自己的方向，不写时是默认值；
+                    没声明的类型没有方向，写了 dir 就是格式错误。编辑器在线段中点画箭头，Inspector 里切换。
+                    导出时写进文件的 elementTypes 给 UE 导入器读（UE 不读这个文件）。规则见 mvmap-ue.js「directions」，
+                    和 UE 共用的用例在 test/direction-cases.json
        不在这里的名字加载后显示"未分类"，导出时不写 typeId。 */
     types: [
       // ── structure ──
@@ -60,6 +65,7 @@
       { id: "MovableJumpOffPlatformEnd", label: "可移动下落平台-终点", layer: "edge", importMethod: "manual", color: "#5a542a", emoji: "➡️" }, // 人工摆放
       { id: "DamageEdge", label: "刺边", layer: "edge", importMethod: "auto", color: "#e0555f", emoji: "⚠️", band: { thickness: 1 } }, // 每条线段生成一个刺（新刺类），沿地形表面描线
       { id: "HiddenArrowTrap", label: "暗箭机关", layer: "edge", importMethod: "manual", color: "#f0a13a", emoji: "🎯" }, // 画在箭射出来的那一面，人工摆放
+      { id: "RetryEdge", label: "重试边", layer: "edge", importMethod: "auto", color: "#5ad0d0", emoji: "🔁", directions: ["R", "L"] }, // 每条线段生成一个 RetryPoint，玩家越过后掉进地刺回到这里；方向是重试朝向
     ],
 
     /* stamp 分类的默认值，和 UE 的 StampTypes 一一对应：types[id].tiers[tier] ↔ StampTypes[id].Tiers[tier]。
@@ -89,6 +95,8 @@
            anchor   - （可选）摆放方式：SnapToGround（贴地）/ FloatInAir（悬空），缺省为 SnapToGround。
                       新建元素、旧文件里没有 anchor 的元素按它填默认值，之后策划可以在 Inspector 里改
            anchorLocked - （可选）true 时 anchor 由类型决定：Inspector 不显示 anchor 下拉，导出时一律写这个类型的 anchor
+           directions - （可选）允许的方向，规则同上面 structure / edge 类型的 directions，值写在每个点上（points[].dir）。
+                      策划在分类面板里勾选（按 R、L、U、D 的顺序存，第一个是默认值）。和其他字段一样，这里的修改只影响新建的地图
        默认分类的类型 id、档位 id 用可读的英文，UE 侧按它们配置，分类面板里锁定、不能改。策划在编辑器里新建的先用生成的 id，
        在面板里可以改成可读的英文。
        维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
@@ -101,8 +109,8 @@
         { id: "Enemy", label: "敌人" },
       ],
       types: [
-        { id: "PlayerStart", label: "出生点", importMethod: "manual", color: "#5ad07a", emoji: "❤️" }, // 玩家出生位置，人工摆放
-        { id: "SavePoint", label: "傩公傩母像", importMethod: "auto", color: "#7c879b", emoji: "💾" }, // 存档点，生成 BP_SavePoint
+        { id: "PlayerStart", label: "出生点", importMethod: "manual", color: "#5ad07a", emoji: "❤️", directions: ["R", "L"] }, // 玩家出生位置，人工摆放；方向是出生朝向
+        { id: "SavePoint", label: "傩公傩母像", importMethod: "auto", color: "#7c879b", emoji: "💾", directions: ["R", "L"] }, // 存档点，生成 BP_SavePoint；方向是重生朝向
         { id: "Mechanism", label: "机关", importMethod: "manual", color: "#a97af0", emoji: "⚙️" }, // 可交互的机关开关，人工摆放；控制哪个对象目前没有记录
         { id: "MoneyBox", label: "钱盒", importMethod: "auto", color: "#5aa9f0", emoji: "💰",
           tierLabel: "大小", tiers: [{ id: "Small", label: "小" }, { id: "Medium", label: "中" }, { id: "Large", label: "大" }] }, // 生成 BP_LevelFacility_MoneyTree_Small / _Middle / _Large

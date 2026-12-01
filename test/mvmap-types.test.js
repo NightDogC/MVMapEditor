@@ -57,10 +57,22 @@ test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapC
     ...CATS.types.filter((t) => UE.importMethodOf(t.id, "stamp", V) === "auto").map((t) => `stamp:${t.id}`),
   ].sort();
   assert.deepEqual(auto, [
-    "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection",
+    "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection", "edge:RetryEdge",
     "stamp:FlyingEnemy", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
     "structure:DamageTerrain", "structure:Landscape",
   ]);
+});
+
+test("directions: every declaration is valid; RetryEdge faces R / L, and so do PlayerStart and SavePoint in a new map", () => {
+  for (const t of [...TYPES.types, ...CATS.types]) {
+    if (t.directions !== undefined) assert.ok(UE.isDirectionDecl(t.directions), `${t.id}: ${JSON.stringify(t.directions)}`);
+  }
+  const declared = (list) => Object.fromEntries(list.filter((t) => t.directions).map((t) => [t.id, t.directions]));
+  assert.deepEqual(declared(TYPES.types), { RetryEdge: ["R", "L"] });
+  assert.deepEqual(declared(V.stamp.types), { PlayerStart: ["R", "L"], SavePoint: ["R", "L"] });
+  const retry = TYPES.types.find((t) => t.id === "RetryEdge");
+  assert.equal(retry.layer, "edge");
+  assert.equal(retry.band, undefined, "a retry edge has no thickness");
 });
 
 test("default stamp categories: readable unique ids, labels, colours, emoji, an import method; submenus exist; tiers have a tier label and unique ids", () => {
