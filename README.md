@@ -70,6 +70,8 @@ So the interesting part of the design isn't the level geometry. It's the depende
 
 ![刺边 along a ground, a slope and a ledge top (convex corners bevelled, concave corner overlapping), a platform sharing the ledge line, a band in the air centred on its line, and a block with a thicker right side and a yellow segment inside the terrain](docs/images/band-edges.png)
 
+**Directions (方向)** — elements of a type that declares directions (重试边 `RetryEdge`; 出生点 and 傩公傩母像 in a new map) show an arrow for the way each item faces: at the middle of every segment, on the bottom-right corner of every stamp copy. Click one segment (or one copy) and pick **方向 Direction** in the inspector: only the type's directions are offered, the first marked 默认 default; **整片都用这个方向** gives a segment's direction to the whole selected piece. New segments and copies face the default. Which directions a stamp type has is ticked in the **Stamp 分类…** panel (方向 R L U D). The file format, the checks and what loading does with a wrong `dir` are under File format → Directions.
+
 Both kinds get their own list in the left rail, an inspector with name, colour (palette or custom picker) and notes, and can be selected and dragged with the Select tool. Clicking on the map selects only the connected *piece* under the pointer — dragging moves it (snapped) and `Del` deletes it — so the separate parts of one structure stay independent (pick the structure in its list to select every piece): rectangles connect along a side (corner contact doesn't count), and segments connect when they share any point. Toggle them with **Show structures** / **Show structure names**.
 
 **Stamps** — emoji markers the size of one cell, drawn on top of everything: save points, items, bosses, shops. Each stamp has a name, an emoji (pick from a 64-emoji palette or type one; the field accepts exactly one emoji), and a tile colour, and can be placed as often as you like, at any snapped position. Click with the **Stamp** tool to place, `Shift`-click for a new stamp, `Ctrl`-click to remove; clicking a placed stamp (Stamp or Select tool) selects just that copy — only it lights up — and dragging moves it; picking the stamp in its list selects every copy. Name, emoji, colour and type belong to the stamp and are shared by its copies. **Notes** belong to each copy: select a copy on the map to write its own in the Inspector (a copy with notes shows a small yellow dot in its top-right corner); they move, copy and paste with that copy and travel with a moved room. Two stamps can't sit at exactly the same spot — placing one there replaces the other.
@@ -93,6 +95,7 @@ Both kinds get their own list in the left rail, an inspector with name, colour (
 - The id after each type and tier name is what the UE side configures by (typeId, tier id; icons are named `T_Emoji_MVMap_<typeId>`). Click it to give one you added a readable id (`TreasureChest`): letters, digits and `_`, starting with a letter, not used by another type (or another tier of the same type) nor still held by a stamp there. Its stamps follow. Ids of the default categories in `mvmap-types.js` are locked (solid border; a click says why): the UE side is configured for them.
 - Deleting a type or a tier asks first and says how many stamps use it. Those stamps stay on the map: a deleted type leaves them 未分类, a deleted tier leaves `钱盒（未选大小）`; **删除全部档位 Delete tiers** takes the tier label too, and the type's stamps are complete again.
 - Emoji, colour and default anchor only apply to stamps created afterwards: placed stamps keep theirs. A locked anchor applies to every stamp of the type.
+- **方向 R L U D** ticks the directions the type's stamps can face (each copy picks one in the inspector); the first ticked, in R L U D order, is the default, and none ticked means no direction. Unticking one turns the copies that faced it to the default.
 - Every edit is one undo step (Ctrl+Z / Ctrl+Y, or the ↶ ↷ in the panel).
 
 ![The Stamp 分类 panel: the types outside any submenu, then each submenu with its types; tiers under each type](docs/images/stamp-category-panel.png)
@@ -218,7 +221,7 @@ Mouse: scroll to zoom, middle-drag to pan.
   "stamps": [
     { "id": "stamp_m1", "name": "Save Point", "emoji": "💾", "color": "#5aa9f0",
       "notes": "", "typeId": "SavePoint", "anchor": "SnapToGround",   // UE import fields, see below; a stamp's own notes stay "" (notes are per point)
-      "points": [ { "id": "pt_a1", "x": 6, "y": 4, "notes": "Before the boss" }, { "id": "pt_a2", "x": 9.25, "y": 2.5 } ] },
+      "points": [ { "id": "pt_a1", "x": 6, "y": 4, "notes": "Before the boss" }, { "id": "pt_a2", "x": 9.25, "y": 2.5, "dir": "L" } ] },   // dir: see Directions
     { "id": "stamp_m2", "name": "钱盒", "emoji": "💰", "color": "#5aa9f0",
       "notes": "", "typeId": "MoneyBox", "tier": "Large", "anchor": "SnapToGround",
       "points": [ { "id": "pt_b1", "x": 12, "y": 4 } ] },
@@ -232,8 +235,8 @@ Mouse: scroll to zoom, middle-drag to pan.
       { "id": "Enemy", "label": "敌人" }
     ],
     "types": [
-      { "id": "SavePoint", "label": "傩公傩母像", "color": "#7c879b", "emoji": "💾",
-        "importMethod": "auto" },   // written on export only
+      { "id": "SavePoint", "label": "傩公傩母像", "color": "#7c879b", "emoji": "💾", "directions": ["R", "L"],
+        "importMethod": "auto" },   // importMethod: written on export only
       { "id": "MoneyBox", "label": "钱盒", "color": "#5aa9f0", "emoji": "💰", "importMethod": "auto",
         "tierLabel": "大小", "tiers": [ { "id": "Small", "label": "小" }, { "id": "Medium", "label": "中" }, { "id": "Large", "label": "大" } ] },
       { "id": "MeleeEnemy", "label": "近战", "submenu": "Enemy", "color": "#5fd8cf", "emoji": "👾", "importMethod": "auto",
@@ -255,7 +258,13 @@ Mouse: scroll to zoom, middle-drag to pan.
     { "id": "edge_e1", "name": "Ledge", "color": "#f0a13a", "notes": "",
       "segs": [ { "x1": 3, "y1": 5, "x2": 5, "y2": 5 }, { "x1": 5, "y1": 5, "x2": 6.5, "y2": 3.5 } ] },
     { "id": "edge_e2", "name": "刺边", "color": "#e0555f", "notes": "", "typeId": "DamageEdge",
-      "segs": [ { "x1": 8, "y1": 6, "x2": 12, "y2": 6, "t": 1 }, { "x1": 12, "y1": 6, "x2": 12, "y2": 9, "t": 0.5 } ] }
+      "segs": [ { "x1": 8, "y1": 6, "x2": 12, "y2": 6, "t": 1 }, { "x1": 12, "y1": 6, "x2": 12, "y2": 9, "t": 0.5 } ] },
+    { "id": "edge_e3", "name": "重试边", "color": "#5ad0d0", "notes": "", "typeId": "RetryEdge",
+      "segs": [ { "x1": 20, "y1": 2, "x2": 20, "y2": 6 }, { "x1": 22, "y1": 3, "x2": 24, "y2": 3, "dir": "L" } ] }
+  ],
+
+  "elementTypes": [               // written on export only: the structure / edge types that declare directions
+    { "id": "RetryEdge", "layer": "edge", "directions": ["R", "L"] }
   ]
 }
 ```
@@ -288,6 +297,12 @@ Mouse: scroll to zoom, middle-drag to pan.
 **`hideName: true`** may appear on rooms, structures, edge structures, stamps, notes and keys to hide that object's label on the map. When absent the name is shown.
 
 **Edge-structure segments** are `{ x1, y1, x2, y2 }`, any angle. Within one edge structure, segments on the same line that touch or overlap are merged, so the list never repeats a stretch; across edge structures a stretch belongs to at most one (crossings are fine). Segments are stored pointing left to right, or top to bottom when vertical. On band edge types (`band` in `mvmap-types.js`) a segment may carry `t`, its thickness in cells (a positive number; absent means the type's default); only segments with the same `t` merge, a band edge never takes a stretch from another edge structure or gives one up, and export drops `t` on every other type. Which side a band grows into and how corners join is in `src/geom/band.ts`; the UE importer follows the same rules, tested against the shared cases in `test/band-edge-cases.json`.
+
+**Directions** — a type may declare `directions`, the ways its elements can face: a non-empty list of distinct `"R"`, `"L"`, `"U"`, `"D"` (right, left, up, down on the map), in order, the first being the default. Structure and edge types declare them in `mvmap-types.js` (`RetryEdge`: `["R", "L"]`); stamp types in the map's `stampCategories` (new maps: `PlayerStart` and `SavePoint`, `["R", "L"]`; a map with categories of its own gets them ticked in the panel). Each item of an element of such a type may carry `dir`: a stamp point (`points[].dir`), an edge segment (`segs[].dir`, beside `t`) or a structure rect (`rects[].dir`). Absent means the type's default, and the editor stores none for the default (picking it in the inspector removes the field), so a file from before directions loads unchanged. Items of one element may face different ways; segments merge only when their `dir` (and `t`) match. A type without a declaration has no directions.
+- Format errors: a `dir` that is not one of `R` / `L` / `U` / `D` (case-sensitive; `null` and numbers included), one not in its type's `directions`, or one on an item whose type declares none. Loading a file lists each one (element, item, error) and drops it, so the item faces the default and the next export is valid; the UE importer stops on such a file. A stamp type whose `directions` isn't a valid declaration (not a list, an unknown or repeated letter, empty) has it dropped and reported with the other category repairs. Changing an element's type, or unticking a direction in the category panel, drops the dirs no longer allowed.
+- No structure type declares directions yet, so any `rects[].dir` is reported and dropped (the format is set for later types, such as one-way doors).
+- The UE importer doesn't read `mvmap-types.js`: export writes `elementTypes`, the structure / edge types that declare directions (`{ id, layer, directions }`), and drops any dir a type doesn't allow. Stamp types carry theirs in the exported `stampCategories`.
+- The rules are in `mvmap-ue.js` (「directions」); the UE importer applies the same ones, and both test the shared cases in `test/direction-cases.json`. Change them on both sides together, and update the cases with them.
 
 **Grey-box data** (`detail`) from older files is dropped on load: 2.0 has no grey-box editor, since rooms are now laid out directly on the map.
 
@@ -337,7 +352,7 @@ index.html          page shell; loads the two scripts below, then src/main.ts
 mvmap-types.js      vocabulary shared with the UE importer (regions, structure / edge types, default stamp categories,
                     old stamp ids); edit this, not the app
 mvmap-ue.js         pure helpers for the UE import fields (validation, room code, element types, stamp category edits,
-                    export shape)
+                    directions, export shape)
 src/
   model/            document types, newDoc, migrate (incl. 1.x -> 2.0), colours and emoji
   geom/             tick lattice and snap steps, rect regions (union / subtract / canonical form / pieces / outline),
@@ -350,7 +365,8 @@ src/
   io/               JSON import / export, PNG export
   styles/           app.css
 test/               node --test: vocabulary, UE helpers, geometry, 1.x migration, stamp point ids, stamp categories and
-                    their edits, band edges (band-edge-cases.json: the cases shared with the UE importer);
+                    their edits, band edges (band-edge-cases.json: the cases shared with the UE importer), directions
+                    (direction-cases.json, shared with the UE importer too);
                     with-vocabulary.mts gives node the browser globals of mvmap-types.js / mvmap-ue.js
 docs/2.0-design.md  2.0 design decisions
 export_mvmap_stamp_icons.py   renders the emoji of every stamp type and of manual structure / edge types as UE placeholder icons (reads the stamp font from src/);
