@@ -80,3 +80,34 @@ test("loading keeps a dir that is one of R / L / U / D on segments and stamp poi
     { id: "p3", x: 4, y: 0 },
   ]);
 });
+
+test("loading a RetryEdge: an explicit default dir is dropped, and segments that then match merge with their neighbours", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const TYPES = require("../mvmap-types.js");
+  const UE = require("../mvmap-ue.js");
+  const d = migrate(
+    {
+      edgeStructs: [
+        {
+          id: "r",
+          name: "retry",
+          color: "#ffffff",
+          notes: "",
+          typeId: "RetryEdge",
+          segs: [
+            { x1: 0, y1: 0, x2: 2, y2: 0, dir: "R" },
+            { x1: 2, y1: 0, x2: 4, y2: 0 },
+            { x1: 4, y1: 0, x2: 6, y2: 0, dir: "U" },
+            { x1: 0, y1: 3, x2: 2, y2: 3, dir: "L" },
+          ],
+        },
+      ],
+    },
+    (x) => UE.migrateTypeData(x, TYPES)
+  );
+  assert.deepEqual(d.edgeStructs[0].segs, [
+    { x1: 0, y1: 0, x2: 6, y2: 0 },
+    { x1: 0, y1: 3, x2: 2, y2: 3, dir: "L" },
+  ]);
+});

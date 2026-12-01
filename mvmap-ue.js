@@ -268,15 +268,17 @@
     noDirections: (dir) => `dir ${JSON.stringify(dir)}, but its type has no directions`,
   };
 
-  /** Copy of the element whose items keep only the dirs its type allows (the element itself when none goes). */
+  /** Copy of the element whose items keep only the dirs its type allows, and not the default one either (stored as no
+      dir, storedDir: two segments facing the default the same way then merge); the element itself when none goes. */
   function withAllowedDirs(el, layer, vocab) {
     const spec = DIRECTION_ITEMS.find((x) => x.layer === layer);
     const allowed = allowedDirsOf(el, layer, vocab);
     const items = itemsOf(el, spec.items);
-    if (!items.some((x) => isObj(x) && dirProblem(x, allowed))) return el;
+    const drops = (x) => isObj(x) && "dir" in x && (dirProblem(x, allowed) !== null || x.dir === defaultDirection(allowed));
+    if (!items.some(drops)) return el;
     return Object.assign({}, el, {
       [spec.items]: items.map((x) => {
-        if (!isObj(x) || !dirProblem(x, allowed)) return x;
+        if (!drops(x)) return x;
         const { dir, ...rest } = x;
         return rest;
       }),

@@ -217,5 +217,9 @@ export function migrate(input: unknown, migrateTypes?: (d: MapDoc) => MapDoc): M
     if (!(n.box && fin(n.box.dx, n.box.dy))) delete n.box;
   });
   d.version = DOC_VERSION;
-  return migrateTypes ? migrateTypes(d) : d;
+  if (!migrateTypes) return d;
+  const out = migrateTypes(d);
+  // the type step may drop segment directions (a wrong or the default one): segments that now match merge
+  for (const es of out.edgeStructs) setEdgeT(es, edgeT(es));
+  return out;
 }

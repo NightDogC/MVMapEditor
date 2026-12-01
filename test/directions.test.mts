@@ -169,7 +169,7 @@ test("ticking directions in the category panel stores them in R, L, U, D order; 
   assert.deepEqual(typeOf(ud, "Mechanism").directions, ["U", "D"]);
   const onlyR = UE.updateStampType(doc, "SavePoint", { directions: ["R"] });
   assert.deepEqual(typeOf(onlyR, "SavePoint").directions, ["R"]);
-  assert.deepEqual(onlyR.stamps[0].points, [pt("p1", 0), pt("p3", 1, "R")]);
+  assert.deepEqual(onlyR.stamps[0].points, [pt("p1", 0), pt("p3", 1)], "an explicit default R was already dropped on load");
   const none = UE.updateStampType(doc, "SavePoint", { directions: [] });
   assert.equal("directions" in typeOf(none, "SavePoint"), false);
   assert.deepEqual(none.stamps[0].points, [pt("p1", 0), pt("p3", 1)]);
