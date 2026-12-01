@@ -1,6 +1,6 @@
 /* Typed access to the classic scripts shared with the UE whitebox importer (mvmap-types.js, mvmap-ue.js at the repo
    root). index.html loads them before the app bundle; edit them there, not here. */
-import type { MapDoc, ElementLayer, ImportMethod, StampAnchor, Stamp, StampCategories, StampSubmenu, StampTier, StampType } from "./model/types.ts";
+import type { MapDoc, ElementLayer, ImportMethod, StampAnchor, Stamp, StampCategories, StampSubmenu, StampTier, StampType, Direction } from "./model/types.ts";
 
 export interface Region {
   label: string;
@@ -19,6 +19,8 @@ export interface FixedType {
   oldLabels?: string[];
   /** edge types only: a band edge type and its default thickness in cells (mvmap-ue.js isBandType) */
   band?: { thickness: number };
+  /** the directions its segments / rects can face, the first the default (mvmap-ue.js directionsOfType) */
+  directions?: Direction[];
 }
 /** What a Type dropdown offers: a fixed structure / edge type, or a stamp type from the document's categories. */
 export type ElementType = FixedType | StampType;
@@ -70,7 +72,7 @@ export interface CategoryIdRef {
 /** Why an id rename is refused (mvmap-ue.js categoryIdProblem). */
 export type CategoryIdProblem = "missing" | "locked" | "format" | "taken";
 /** Fields of a type the category panel edits. */
-export type StampTypeFields = Partial<Pick<StampType, "label" | "emoji" | "color" | "anchor" | "anchorLocked">>;
+export type StampTypeFields = Partial<Pick<StampType, "label" | "emoji" | "color" | "anchor" | "anchorLocked" | "directions">>;
 export interface UEApi {
   usedCategoryIds(doc: MapDoc): Set<string>;
   isCategoryIdLocked(ref: CategoryIdRef, defaults: StampCategories): boolean;
@@ -121,6 +123,14 @@ export interface UEApi {
   isStampAnchorLocked(st: Stamp, vocab: Vocab): boolean;
   stampAnchorOf(st: Stamp, vocab: Vocab): StampAnchor;
   migrateStampAnchors<T extends MapDoc>(doc: T, types: FixedType[]): T;
+  DIRECTIONS: Direction[];
+  isDirectionDecl(v: unknown): v is Direction[];
+  directionsOfType(type: ElementType | null): Direction[] | null;
+  defaultDirection(allowed: Direction[] | null): Direction | null;
+  dirProblem(item: { dir?: unknown }, allowed: Direction[] | null): "unknown" | "notAllowed" | "noDirections" | null;
+  dirOf(item: { dir?: unknown }, allowed: Direction[] | null): Direction | null;
+  storedDir(dir: Direction, allowed: Direction[]): Direction | undefined;
+  directionProblems(doc: unknown, typesFile: TypesFile): string[];
 }
 
 declare global {
