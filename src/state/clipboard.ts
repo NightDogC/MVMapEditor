@@ -6,7 +6,7 @@
    A note stands alone, so it is pasted as a new note with the same label, text and colour. A copied room brings the
    structure, edge-structure and stamp parts and the notes that would move with it, and is pasted as a new room; doors
    and keys stay behind. */
-import type { Room, Structure, EdgeStruct, Stamp, Note } from "../model/types.ts";
+import type { Room, Structure, EdgeStruct, Stamp, Note, Pt } from "../model/types.ts";
 import { TICKS, fromT, toT, roundTo } from "../geom/lattice.ts";
 import { translate, bbox, subtract, type TRect } from "../geom/region.ts";
 import { translatePoly, type TPoly } from "../geom/poly.ts";
@@ -14,12 +14,15 @@ import { translateSegs, type TSeg } from "../geom/segs.ts";
 import { S, reindex, roomById, structById, edgeStructById, stampById, noteById, activeArea, type Sel } from "./store.ts";
 import { paintCell, dropEmptyRooms, pruneDoors, roomOwnsEdge } from "./rooms.ts";
 import {
-  selPiece, roomContents, paintStructShape, splitCuts, sT, cT, addEdgeSegs, placeStamp, dropEmptyStructs, dropEmptyEdgeStructs,
+  selPiece, roomContents, paintStructShape, splitCuts, sT, cT, addEdgeSegs, placeStamp, dropEmptyStructs, dropEmptyEdgeStructs, type CopyFields,
 } from "./layers.ts";
 import { snapTicks, pxToT } from "./snap.ts";
 import { uid, unck } from "../util.ts";
 
 type Props<T> = Omit<T, "rects" | "cuts" | "segs" | "points" | "cells">;
+/** A copied stamp copy: its position and its own fields. */
+type ClipPt = { x: number; y: number } & CopyFields;
+const clipPt = (p: Pt): ClipPt => ({ x: p.x, y: p.y, notes: p.notes, dir: p.dir });
 interface Clip {
   /** what was copied, for messages */
   label: string;
@@ -31,8 +34,8 @@ interface Clip {
   /** cuts: the structure's cuts that bite into these rects (clipped to them when they reach other parts) */
   structs: { props: Props<Structure>; rects: TRect[]; cuts: TPoly[] }[];
   edges: { props: Props<EdgeStruct>; segs: TSeg[] }[];
-  /** each copy with its own notes */
-  stamps: { props: Props<Stamp>; pts: { x: number; y: number; notes?: string }[] }[];
+  /** each copy with its own fields (notes, direction) */
+  stamps: { props: Props<Stamp>; pts: ClipPt[] }[];
   /** whole notes, ids dropped (a pasted note is a new one) */
   notes: Omit<Note, "id">[];
 }
@@ -92,10 +95,10 @@ export function copySelection(): string | null {
     c.room = { props: props(room), cells: room.cells.map(unck) };
     c.structs = inside.structs.map(({ st, rects, cuts }) => ({ props: props(st), rects, cuts }));
     c.edges = inside.edges.map(({ es, segs }) => ({ props: props(es), segs }));
-    const byStamp = new Map<Stamp, { x: number; y: number; notes?: string }[]>();
+    const byStamp = new Map<Stamp, ClipPt[]>();
     for (const [st, p] of inside.stamps) {
       if (!byStamp.has(st)) byStamp.set(st, []);
-      byStamp.get(st)!.push({ x: p.x, y: p.y, notes: p.notes });
+      byStamp.get(st)!.push(clipPt(p));
     }
     c.stamps = [...byStamp].map(([st, pts]) => ({ props: props(st), pts }));
     c.notes = inside.notes.map(noteCopy);
@@ -113,7 +116,7 @@ export function copySelection(): string | null {
     const st = stampById(sel.id);
     if (!st) return null;
     const one = sel.pt && st.points.find((p) => p.id === sel.pt!.id);
-    const pts = (one ? [one] : st.points).map((p) => ({ x: p.x, y: p.y, notes: p.notes }));
+    const pts = (one ? [one] : st.points).map(clipPt);
     if (!pts.length) return null;
     c.stamps = [{ props: props(st), pts }];
     label = `Stamp “${st.name}”${one ? "" : ` (${pts.length} placed)`}`;
@@ -190,7 +193,7 @@ export function pasteClipboard(): string | null {
   for (const s of c.stamps) {
     const st = targetSet(S.doc.stamps, stampById, s.props, { points: [] } as Partial<Stamp>, "stamp");
     let placed = 0;
-    for (const p of s.pts) if (placeStamp(st, fromT(toT(p.x) + dx), fromT(toT(p.y) + dy), undefined, p.notes)) placed++;
+    for (const p of s.pts) if (placeStamp(st, fromT(toT(p.x) + dx), fromT(toT(p.y) + dy), undefined, p)) placed++;
     // a single pasted copy is selected on its own (unless it landed exactly on a copy of the same stamp)
     sel ??= s.pts.length === 1 && placed ? { type: "stamp", id: st.id, pt: st.points[st.points.length - 1] } : { type: "stamp", id: st.id };
   }
