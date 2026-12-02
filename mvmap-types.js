@@ -109,7 +109,7 @@
         { id: "Enemy", label: "敌人" },
       ],
       types: [
-        { id: "PlayerStart", label: "出生点", importMethod: "manual", color: "#5ad07a", emoji: "❤️", directions: ["R", "L"] }, // 玩家出生位置，人工摆放；方向是出生朝向
+        { id: "PlayerStart", label: "出生点", importMethod: "auto", color: "#5ad07a", emoji: "❤️", directions: ["R", "L"] }, // 玩家出生位置，在 Persistent 里生成引擎的 PlayerStart；方向是出生朝向
         { id: "SavePoint", label: "傩公傩母像", importMethod: "auto", color: "#7c879b", emoji: "💾", directions: ["R", "L"] }, // 存档点，生成 BP_SavePoint；方向是重生朝向
         { id: "Mechanism", label: "机关", importMethod: "manual", color: "#a97af0", emoji: "⚙️" }, // 可交互的机关开关，人工摆放；控制哪个对象目前没有记录
         { id: "MoneyBox", label: "钱盒", importMethod: "auto", color: "#5aa9f0", emoji: "💰",
@@ -120,12 +120,13 @@
         { id: "YinYangStatue", label: "阴阳雕像", importMethod: "auto", color: "#f0dc3a", emoji: "🗿",
           tierLabel: "阴阳", tiers: [{ id: "Yin", label: "阴" }, { id: "Yang", label: "阳" }] }, // 生成 BP_LevelFacility_Statue_YinXi / _YangXi
         { id: "BaiLing", label: "白灵", importMethod: "manual", color: "#5ad07a", emoji: "🗨️" }, // 白灵（可对话），人工摆放
-        // 敌人：生成刷怪点，房间里另生成一个道中 Arena。anchor 由类型锁定。三个类型各有一份"强弱"（UE 侧各配一份 Tiers）
-        { id: "MeleeEnemy", label: "近战", submenu: "Enemy", importMethod: "auto", color: "#5fd8cf", emoji: "👾", anchor: "SnapToGround", anchorLocked: true,
+        // 敌人：生成刷怪点，房间里另生成一个道中 Arena。anchor 由类型锁定。三个类型各有一份"强弱"（UE 侧各配一份 Tiers）。
+        // 方向是刷出来的怪一开始的朝向
+        { id: "MeleeEnemy", label: "近战", submenu: "Enemy", importMethod: "auto", color: "#5fd8cf", emoji: "👾", anchor: "SnapToGround", anchorLocked: true, directions: ["R", "L"],
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
-        { id: "RangedEnemy", label: "远程", submenu: "Enemy", importMethod: "auto", color: "#c9885a", emoji: "🏹", anchor: "SnapToGround", anchorLocked: true,
+        { id: "RangedEnemy", label: "远程", submenu: "Enemy", importMethod: "auto", color: "#c9885a", emoji: "🏹", anchor: "SnapToGround", anchorLocked: true, directions: ["R", "L"],
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
-        { id: "FlyingEnemy", label: "飞行", submenu: "Enemy", importMethod: "auto", color: "#b8c0cc", emoji: "🦇", anchor: "FloatInAir", anchorLocked: true,
+        { id: "FlyingEnemy", label: "飞行", submenu: "Enemy", importMethod: "auto", color: "#b8c0cc", emoji: "🦇", anchor: "FloatInAir", anchorLocked: true, directions: ["R", "L"],
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
       ],
     },
