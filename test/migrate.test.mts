@@ -59,9 +59,11 @@ test("migrate is idempotent on version-2 documents and quantizes fractional geom
   assert.equal(d.stamps[0].points.length, 1, "duplicate stamp positions collapse");
 });
 
-test("migrate with the vocabulary still classifies elements by name (墙体 -> Landscape)", () => {
+test("migrate with the vocabulary classifies elements by a type's current label only: the old name 墙体 stays 未分类", () => {
   const d = migrate(v1(), (x) => UE.migrateTypeIds(x, TYPES.types));
-  assert.equal(d.structures[0].typeId, "Landscape");
+  assert.equal(d.structures[0].typeId, undefined);
+  const named = migrate({ ...v1(), structures: [{ ...v1().structures[0], name: "地形" }] }, (x) => UE.migrateTypeIds(x, TYPES.types));
+  assert.equal(named.structures[0].typeId, "Landscape");
 });
 
 test("UE buildExportDoc keeps the version-2 geometry untouched", () => {
@@ -129,14 +131,14 @@ test("migrate with the vocabulary fills each stamp's anchor: the type's default,
   assert.deepEqual([d.stamps[1].typeId, d.stamps[1].tier], ["FlyingEnemy", "Weak"], "old id migrated before the anchor is filled");
 });
 
-test("loading gives a document without stamp categories the defaults, keeps a document's own, and keeps the version", () => {
+test("loading gives a document without stamp categories the defaults, keeps a document's own with the defaults added after them, and keeps the version", () => {
   const fresh = load(v1());
   const defaults = TYPES.defaultStampCategories;
   assert.deepEqual(fresh.stampCategories, { ...defaults, types: defaults.types.map(({ importMethod, ...t }: { importMethod: string }) => t) }, "without importMethod");
   assert.equal(fresh.version, 2);
   const own = { submenus: [], types: [{ id: "T_1", label: "Mine", color: "#000000", emoji: "m" }] };
   const mine = load({ ...v1(), stampCategories: own, stamps: [{ id: "m", name: "x", emoji: "⭐", color: "#fff", notes: "", typeId: "T_1", points: [] }] });
-  assert.deepEqual(mine.stampCategories, own);
+  assert.deepEqual(mine.stampCategories, { submenus: [], types: [...own.types, ...fresh.stampCategories!.types] });
   assert.equal(mine.stamps[0].typeId, "T_1");
   assert.deepEqual(load(JSON.parse(JSON.stringify(fresh))), fresh, "loading again changes nothing");
 });

@@ -39,7 +39,7 @@ test("every structure / edge type has a unique id, a known layer and import meth
 
 test("labels, old labels included, are unique within a layer, so a name can only ever match one type", () => {
   for (const layer of ["structure", "edge"]) {
-    const labels = TYPES.types.filter((t) => t.layer === layer).flatMap((t) => [t.label, ...(t.oldLabels || [])]);
+    const labels = TYPES.types.filter((t) => t.layer === layer).map((t) => t.label);
     assert.equal(new Set(labels).size, labels.length, layer);
   }
   const stampLabels = [...CATS.types.map((t) => t.label), ...TYPES.oldStampIds.filter((o) => o.label).map((o) => o.label)];

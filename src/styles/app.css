@@ -914,6 +914,11 @@ textarea {
   color: var(--tx);
   border-color: var(--acc);
 }
+.mini.locked,
+.btn.danger.locked {
+  opacity: 0.35;
+  cursor: default;
+}
 .cat-id.locked {
   color: var(--tx-mute);
   border-style: solid;

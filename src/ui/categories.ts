@@ -15,6 +15,14 @@ const ANCHOR_TEXT: Record<StampAnchor, string> = { SnapToGround: "贴地", Float
    default categories are locked: the UE side is configured for them. Submenu ids aren't shown: UE doesn't read them. */
 const DEFAULTS = TYPES_FILE.defaultStampCategories;
 const ID_LOCKED_TIP = "默认分类里的 id，UE 侧已经按它配置，不能改";
+/* Types and tiers of the default categories can't be deleted either: every map has them (loading adds the ones a map
+   lacks, mvmap-ue.js addMissingDefaultEntries). Their delete buttons stay, greyed, and a click says why. */
+const DELETE_LOCKED_TIP = "默认分类里的类型和档位，UE 侧已经按它配置，每张地图都有，不能删";
+const typeLocked = (type: string) => UE.isCategoryIdLocked({ type }, DEFAULTS);
+const tierLocked = (type: string, tier: string) => UE.isCategoryIdLocked({ type, tier }, DEFAULTS);
+/** Whether "删除全部档位" is locked: the type has a tier of the default categories. */
+const tiersLocked = (t: StampType) => (UE.tiersOfType(t) ?? []).some((v: { id: string }) => tierLocked(t.id, v.id));
+const lockAttrs = (locked: boolean, tip: string) => (locked ? ` locked" title="${DELETE_LOCKED_TIP}"` : `" title="${tip}"`);
 const ID_TIP = "点击改 id：UE 侧按它配置生成物和图标，用到它的元素会一起改";
 const ID_PROMPT = "新的 id：英文字母开头，只用字母、数字和 _（如 TreasureChest）。\nUE 侧按它配置生成物和图标（图标名 T_Emoji_MVMap_<id>），用到它的元素会一起改。";
 const ID_PROBLEM_TEXT: Record<CategoryIdProblem, string> = {
@@ -70,7 +78,7 @@ function tiersHtml(t: StampType): string {
       (v) => `<span class="cat-val">
         <input type="text" data-k="vlabel:${id}:${esc(v.id)}" data-vlabel="${esc(v.id)}" data-type="${id}" value="${esc(v.label)}" spellcheck="false" title="${used({ type: t.id, tier: v.id })} 个元素" />
         ${idButton(t.id, v.id)}
-        <button class="mini" data-deltier="${esc(v.id)}" data-type="${id}" title="Delete this tier">×</button>
+        <button class="mini${lockAttrs(tierLocked(t.id, v.id), "Delete this tier")} data-deltier="${esc(v.id)}" data-type="${id}">×</button>
       </span>`,
     )
     .join("");
@@ -80,7 +88,7 @@ function tiersHtml(t: StampType): string {
       <span class="cat-k">档位 Tier</span>
       ${items || `<span class="meta err">没有档位，元素选不完</span>`}
       <button class="btn cat-small" data-addtier="${id}">+ 档位 Tier</button>
-      <button class="btn danger cat-small" data-deltiers="${id}">删除全部档位 Delete tiers</button>
+      <button class="btn danger cat-small${lockAttrs(tiersLocked(t), "Delete the tier label and every tier")} data-deltiers="${id}">删除全部档位 Delete tiers</button>
     </div>`;
 }
 
@@ -116,7 +124,7 @@ function typeHtml(t: StampType): string {
       ${directionsHtml(t)}
       <span class="cat-import ${method}" title="导入方式 Import: what the UE importer does with it. Decided on the UE side, read-only here">${IMPORT_TEXT[method]}</span>
       ${usedTag({ type: t.id })}
-      <button class="mini" data-deltype="${id}" title="Delete this type">×</button>
+      <button class="mini${lockAttrs(typeLocked(t.id), "Delete this type")} data-deltype="${id}">×</button>
     </div>${tiersHtml(t)}</div>`;
 }
 
@@ -150,7 +158,7 @@ function panelHtml(): string {
       每个类型的档位各管各的，给近战加档位不影响飞行。</p>
     <p class="sub">改名不影响元素；删除类型或档位时，用到它的元素保留下来，变成未分类或未选完（标红）。emoji、颜色、默认 anchor 只用于之后新建的元素。
       导入方式 Import（自动生成 auto / 只放占位 manual）由 UE 侧决定，这里只读：新建的类型是只放占位，UE 侧支持以后程序会把它改成自动生成。
-      名字后面是 id，UE 侧按它配置：新建的可以点开改成可读的英文（如 TreasureChest），默认分类里的锁定。</p>
+      名字后面是 id，UE 侧按它配置：新建的可以点开改成可读的英文（如 TreasureChest），默认分类里的锁定，也不能删。</p>
     <div class="btn-row cat-actions">
       <button class="btn" id="cat-addtype">+ 类型 Type</button>
       <button class="btn" id="cat-addsubmenu">+ 子菜单 Submenu</button>
@@ -276,6 +284,7 @@ function bind(box: HTMLElement): void {
 
   all("[data-deltype]").forEach((b) => {
     b.onclick = () => {
+      if (b.classList.contains("locked")) return alert(DELETE_LOCKED_TIP + "。");
       const id = b.dataset.deltype!;
       const t = typeOf(id);
       if (!t) return;
@@ -299,6 +308,7 @@ function bind(box: HTMLElement): void {
   });
   all("[data-deltiers]").forEach((b) => {
     b.onclick = () => {
+      if (b.classList.contains("locked")) return alert(DELETE_LOCKED_TIP + "。");
       const t = typeOf(b.dataset.deltiers!);
       if (!t?.tiers) return;
       if (confirmDelete(`删除「${t.label}」的档位名「${t.tierLabel}」和全部档位？`, used({ type: t.id, tiers: true }), "这些元素选的档位被清掉"))
@@ -314,6 +324,7 @@ function bind(box: HTMLElement): void {
   });
   all("[data-deltier]").forEach((b) => {
     b.onclick = () => {
+      if (b.classList.contains("locked")) return alert(DELETE_LOCKED_TIP + "。");
       const t = typeOf(b.dataset.type!);
       const v = t?.tiers?.find((x) => x.id === b.dataset.deltier);
       if (!t?.tiers || !v) return;

@@ -32,7 +32,6 @@
          id       - 导出到 JSON 的 typeId，UE 设置里按它配置对应的类。改 id 时把旧 id 写进 oldIds，否则已有文件里的元素会变成"未分类"
          label    - 下拉框里显示的名字。旧文件里没有 typeId 的元素，名字和它完全一致时自动归为这个类型
          oldIds    - （可选）这个类型以前用过的 id。加载文件时，typeId 是旧 id 的元素自动改成新 id
-         oldLabels - （可选）以前用过的显示名。没有 typeId 的旧元素，名字和它完全一致时也归为这个类型
          layer    - 适用图层：structure（格子）/ edge（格边）。下拉框只列出当前图层的类型
          importMethod - 导入方式。auto（自动生成）：导入工具按它生成东西（项目类，或像地图联通那样用来算 Volume）；
                     manual（只放占位）：只生成占位标记，由人工摆放
@@ -50,7 +49,7 @@
        不在这里的名字加载后显示"未分类"，导出时不写 typeId。 */
     types: [
       // ── structure ──
-      { id: "Landscape", label: "地形", layer: "structure", importMethod: "auto", color: "#7c879b", emoji: "🧱", oldIds: ["Wall"], oldLabels: ["墙体"] }, // 生成 BP_Ground，矩形合并（2026-10-21 由 Wall/墙体 改名）
+      { id: "Landscape", label: "地形", layer: "structure", importMethod: "auto", color: "#7c879b", emoji: "🧱", oldIds: ["Wall"] }, // 生成 BP_Ground，矩形合并（2026-10-21 由 Wall/墙体 改名）
       { id: "DamageTerrain", label: "刺", layer: "structure", importMethod: "auto", color: "#e0555f", emoji: "⚠️" }, // 生成 BP_Trap_DamageTerrainVolume
       { id: "OneWayDoor", label: "单向门", layer: "structure", importMethod: "manual", color: "#c9885a", emoji: "🚪" }, // 人工摆放
       { id: "HiddenArea", label: "隐藏区域", layer: "structure", importMethod: "manual", color: "#a97af0", emoji: "🕳️" }, // 人工摆放，对应的 MapVolume .01 也不自动生成
@@ -85,7 +84,6 @@
          types    - 类型（列表平铺，id 在整份分类里唯一）：
            id       - 导出到 JSON 的 typeId，UE 设置里按它配置
            label    - 下拉框里显示的名字。没有 typeId 的旧元素，名字和它完全一致时自动归为这个类型
-           oldLabels - （可选）策划以前给这种元素起的名字。没有 typeId 的旧元素，名字和其中一个完全一致时也归为这个类型
            submenu  - （可选）所在子菜单的 id
            tierLabel - （有 tiers 时必填）档位名，Inspector 档位下拉的标题（"档位 Tier · 强弱"）
            tiers    - （可选）档位 [{ id, label }]，id 存进元素的 tier，在同一个类型里不重复。有档位的类型，元素选了档位才算选完
@@ -102,9 +100,8 @@
        在面板里可以改成可读的英文。
        维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
        importMethod 设成 auto。所有地图打开后它就是 auto，id 也锁定了，不用改任何地图文件；忘了提 PR 时，UE 导入汇总会报一行提醒。
-       新加的类型：已经有自己分类的地图不会自动多出它（这里的修改只影响新建的地图），除非地图里有没 typeId 的元素的名字
-       在它的 oldLabels 里（只看 oldLabels，不看 label）：打开时把这个类型补进地图的分类，元素归过去（mvmap-ue.js addClaimedDefaultTypes）。
-       所以策划已经用未分类元素画过的东西，把他们用的名字写进 oldLabels。
+       这里的类型和档位每张地图都有：地图自己的分类里缺的，打开时补在后面（mvmap-ue.js addMissingDefaultEntries），
+       分类面板里不能删（和 id 一样锁定）。地图里已经用别的名字、未分类画过的元素，由策划在 Inspector 里选上新类型，程序不按名字猜。
        UE 侧按 typeId 读配置的地方：NSProject/Config/DefaultEditor.ini 的 [/Script/NSProjectEditor.NSMVMapImportSettings]，
        ClassByTypeId（structure / edge 生成的类）、StampTypes（stamp 按类型、档位生成的东西）、PlaceholderIconByTypeId（占位图标）。
        manual 类型在 PlaceholderIconByTypeId 里也有图标，所以改 id、删类型之前，不能只看 importMethod。 */
@@ -133,8 +130,8 @@
         { id: "FlyingEnemy", label: "飞行", submenu: "Enemy", importMethod: "auto", color: "#b8c0cc", emoji: "🦇", anchor: "FloatInAir", anchorLocked: true, directions: ["R", "L"],
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
         // 悬挂点：玩家能抓住、悬在空中的点，生成 BP_LevelFacility_HangPoint，原点（能抓的位置）在图标中心，所以 anchor 锁定为悬空。
-        // 设计稿里的未分类 stamp "悬挂钩锁" 按名字归过来。放在最后：已有分类的地图打开时把它补在分类末尾，和新地图的顺序一致
-        { id: "HangPoint", label: "悬挂点", importMethod: "auto", color: "#e0a040", emoji: "🪝", anchor: "FloatInAir", anchorLocked: true, oldLabels: ["悬挂钩锁"] },
+        // 放在最后：已有分类的地图打开时把它补在分类末尾，和新地图的顺序一致
+        { id: "HangPoint", label: "悬挂点", importMethod: "auto", color: "#e0a040", emoji: "🪝", anchor: "FloatInAir", anchorLocked: true },
       ],
     },
 
@@ -143,7 +140,7 @@
        类型不存在时，元素保留原来的 typeId（显示"未分类"）。没写 type 的项，元素迁成未分类（typeId 为 null），名字保留。
          id    - 旧 typeId，不能和默认分类里的类型 id 重复
          label - （可选）没有 typeId 的旧元素，名字和它完全一致时也这样迁移
-       structure / edge 的旧 id 照旧写在上面类型的 oldIds / oldLabels 里。 */
+       structure / edge 的旧 id 照旧写在上面类型的 oldIds 里。 */
     oldStampIds: [
       { id: "WeakMeleeEnemy", label: "弱小近战敌人", type: "MeleeEnemy", tier: "Weak" },
       { id: "WeakRangedEnemy", label: "弱小远程敌人", type: "RangedEnemy", tier: "Weak" },

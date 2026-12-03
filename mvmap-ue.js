@@ -446,17 +446,14 @@
     else delete el.tier;
   }
 
-  /** Whether an element named `name` is classified as type `t` by name: its label, or one of its `oldLabels`. */
-  const claimsByName = (t, name) => t.label === name || (t.oldLabels || []).includes(name);
-
   /** Copy of the document where
       - every stamp that picked only a group (`typeGroup`, from before submenus) becomes 未分类: typeId null, its group
         and tier dropped, its name kept;
       - every stamp exported incomplete (`pendingTypeId`, see buildExportDoc) gets its type back in typeId;
       - every element whose typeId isn't a type of its layer is migrated: structures / edges to the renamed type whose
         `oldIds` has it, stamps to the target of their `oldStampIds` entry (applyOldStampId);
-      - every element without a typeId field gets one if its name is exactly a type label, or an old label (`oldLabels`
-        of a structure / edge / stamp type, stamp `oldStampIds` labels), of its layer.
+      - every element without a typeId field gets one if its name is exactly a type label of its layer, or a stamp
+        `oldStampIds` label.
       Stamp types come from the document's stampCategories (fillStampCategories first). Other typeIds are kept as-is,
       including ones the vocabulary doesn't know and null (created in the editor, or 未分类 picked by hand). */
   function migrateTypeIds(doc, types, oldStampIds) {
@@ -478,7 +475,7 @@
           delete el.pendingTypeId;
         }
         if (el.typeId === undefined) {
-          const t = layerTypes.find((x) => claimsByName(x, el.name));
+          const t = layerTypes.find((x) => x.label === el.name);
           const old = layer === "stamp" && !t ? olds.find((x) => x.label === el.name) : null;
           if (t) el.typeId = t.id;
           else if (old) applyOldStampId(el, old, vocab);
@@ -496,38 +493,39 @@
     return out;
   }
 
-  /** Whether a stamp, as read from the file, is left for migrateTypeIds to classify by its name: no typeId field, and
-      nothing else (a pendingTypeId, an old group) that decides its type. migrateTypeIds itself checks typeId after
-      resolving those in place. */
-  const isStampTypedByName = (st) => isObj(st) && !("typeId" in st) && !isId(st.pendingTypeId) && st.typeGroup == null;
-
-  /** Copy of the document (categories filled) with every default stamp type its own categories lack appended, without
-      importMethod, when an untyped element (isStampTypedByName) is named with one of the type's `oldLabels` and none of
-      the document's own types claims that name. The way a type added to the defaults later, with the name designers
-      already gave such elements in oldLabels, reaches maps that have their own categories: those only take the defaults
-      when they have none.
-      Only oldLabels, not the label: export leaves typeId out of 未分类 stamps, so after a designer deletes a default type,
-      exports and reopens the map, its stamps are untyped again under the type's label; matching labels would bring every
-      deleted default type back. A deleted type with oldLabels still comes back when its stamps keep such a name. */
-  function addClaimedDefaultTypes(doc, defaults) {
+  /** Copy of the document (categories filled) where every type and tier of the default categories is there: a default
+      type the document's own categories lack is appended (without importMethod), and a default tier its copy of a
+      default type lacks is appended to that type's tiers (with the default tier label when it has none). The defaults
+      mirror the UE importer's StampTypes, which the program owns: a map whose categories lack one is only behind, as
+      when a type is added after the map was made. The designer can't delete them (the category panel locks them, like
+      their ids); everything else of the document's own copy (labels, colours, extra tiers) is kept. */
+  function addMissingDefaultEntries(doc, defaults) {
     const out = clone(doc);
     const own = out.stampCategories.types;
-    const names = (out.stamps || []).filter(isStampTypedByName).map((st) => st.name);
     for (const t of (defaults && Array.isArray(defaults.types) ? defaults.types : [])) {
-      if (!isObj(t) || own.some((x) => x.id === t.id)) continue;
-      if (!names.some((n) => (t.oldLabels || []).includes(n) && !own.some((x) => claimsByName(x, n)))) continue;
-      const added = clone(t);
-      delete added.importMethod;
-      own.push(added);
+      if (!isObj(t) || !isId(t.id)) continue;
+      const mine = own.find((x) => x.id === t.id);
+      if (!mine) {
+        const added = clone(t);
+        delete added.importMethod;
+        own.push(added);
+        continue;
+      }
+      const tiers = tiersOfType(t);
+      if (!tiers) continue;
+      if (!Array.isArray(mine.tiers)) {
+        mine.tiers = [];
+        mine.tierLabel = t.tierLabel;
+      }
+      for (const v of tiers) if (!mine.tiers.some((x) => x.id === v.id)) mine.tiers.push(clone(v));
     }
     return out;
   }
 
-  /** Stamp categories (upgraded to the current shape; the defaults when the document has none; default types its
-      elements claim by name added, addClaimedDefaultTypes) -> old ids -> stamp anchors: the types every element loads
-      as. A stamp claimed by a type that locks its anchor takes that anchor. */
+  /** Stamp categories (upgraded to the current shape; the defaults when the document has none; missing default types
+      and tiers added, addMissingDefaultEntries) -> old ids -> stamp anchors: the types every element loads as. */
   function migrateTypes(doc, typesFile) {
-    const withCategories = addClaimedDefaultTypes(fillStampCategories(doc, typesFile.defaultStampCategories), typesFile.defaultStampCategories);
+    const withCategories = addMissingDefaultEntries(fillStampCategories(doc, typesFile.defaultStampCategories), typesFile.defaultStampCategories);
     return migrateStampAnchors(migrateTypeIds(withCategories, typesFile.types, typesFile.oldStampIds), typesFile.types);
   }
 

@@ -122,16 +122,14 @@ test("nuosoul.mvmap.json: the export carries typeId on exactly the complete elem
   }
 });
 
-test("nuosoul.mvmap.json: the designers' 悬挂钩锁 stamps load as HangPoint, floating, and export as auto", { skip }, () => {
-  const raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
-  const hooks = (raw.stamps || []).filter((s) => s.name === "悬挂钩锁" && !("typeId" in s)).map((s) => s.id);
-  if (!hooks.length) return; // already classified in this copy of the file
+test("nuosoul.mvmap.json: HangPoint, added to the defaults after the file had its own categories, is there; a stamp given it exports floating", { skip }, () => {
   const doc = load();
-  for (const id of hooks) {
-    const st = doc.stamps.find((s) => s.id === id);
-    assert.deepEqual([st.typeId, st.anchor], ["HangPoint", "FloatInAir"], id);
-  }
+  const hang = doc.stampCategories.types.find((t) => t.id === "HangPoint");
+  assert.deepEqual([hang && hang.anchor, hang && hang.anchorLocked], ["FloatInAir", true]);
+  const st = doc.stamps.find((s) => s.name === "悬挂钩锁");
+  if (!st) return; // the designers already retyped or renamed it
+  st.typeId = "HangPoint"; // what picking 悬挂点 in the inspector stores
   const out = UE.buildExportDoc(doc, TYPES.regions, TYPES.types, TYPES.defaultStampCategories);
-  assert.equal(out.stampCategories.types.find((t) => t.id === "HangPoint").importMethod, "auto");
-  assert.ok(out.stamps.filter((s) => hooks.includes(s.id)).every((s) => s.typeId === "HangPoint" && s.anchor === "FloatInAir"));
+  const exported = out.stamps.find((s) => s.id === st.id);
+  assert.deepEqual([exported.typeId, exported.anchor], ["HangPoint", "FloatInAir"]);
 });

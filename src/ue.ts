@@ -16,7 +16,6 @@ export interface FixedType {
   color: string;
   emoji: string;
   oldIds?: string[];
-  oldLabels?: string[];
   /** edge types only: a band edge type and its default thickness in cells (mvmap-ue.js isBandType) */
   band?: { thickness: number };
   /** the directions its segments / rects can face, the first the default (mvmap-ue.js directionsOfType) */
