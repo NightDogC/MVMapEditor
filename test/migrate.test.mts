@@ -125,10 +125,10 @@ const load = (x: unknown) => migrate(x, (d) => UE.migrateTypeData(d, TYPES));
 test("migrate with the vocabulary fills each stamp's anchor: the type's default, a locked type's anchor, SnapToGround when untyped", () => {
   const st = (id: string, typeId: string, anchor?: string) => ({ id, name: id, emoji: "⭐", color: "#fff", notes: "", typeId, anchor, points: [] });
   const d = load({
-    stamps: [st("a", "SavePoint"), st("b", "WeakFlyingEnemy"), st("c", "MoneyBox", "FloatInAir"), st("d", "FlyingEnemy", "SnapToGround"), st("e", "Unknown", "FloatInAir")],
+    stamps: [st("a", "SavePoint"), st("b", "FlyingEnemy"), st("c", "MoneyBox", "FloatInAir"), st("d", "FlyingEnemy", "SnapToGround"), st("e", "Unknown", "FloatInAir"), st("f", "WeakFlyingEnemy", "SnapToGround")],
   });
-  assert.deepEqual(d.stamps.map((s) => s.anchor), ["SnapToGround", "FloatInAir", "FloatInAir", "FloatInAir", "FloatInAir"]);
-  assert.deepEqual([d.stamps[1].typeId, d.stamps[1].tier], ["FlyingEnemy", "Weak"], "old id migrated before the anchor is filled");
+  assert.deepEqual(d.stamps.map((s) => s.anchor), ["SnapToGround", "FloatInAir", "FloatInAir", "FloatInAir", "FloatInAir", "SnapToGround"]);
+  assert.equal(d.stamps[5].typeId, "WeakFlyingEnemy", "an old id is not migrated: 未分类, anchor kept");
 });
 
 test("loading gives a document without stamp categories the defaults, keeps a document's own with the defaults added after them, and keeps the version", () => {

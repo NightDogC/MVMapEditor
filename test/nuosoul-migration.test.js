@@ -18,7 +18,7 @@ const skip = fs.existsSync(FILE) ? false : "Export/nuosoul.mvmap.json not found"
 
 // layer:element id -> expected type after migration (null = no type)
 const EXPECTED = {
-  "structure:struct_bp7tbjlxzv": "Landscape", // 墙体; exported as typeId "Wall" before the 2026-10-21 rename, migrated by oldIds
+  "structure:struct_bp7tbjlxzv": "Landscape", // 墙体; exported as typeId "Wall" before the 2026-10-21 rename (old revisions only)
   "structure:struct_5sts10nge7": "OneWayDoor", // 单向门
   "structure:struct_yknrnzlva1": "HiddenArea", // 隐藏区域
   "structure:struct_dhgl5ch820": "DamageTerrain", // 刺
@@ -32,16 +32,16 @@ const EXPECTED = {
   "edge:edge_rav0bfxe5d": "MovableJumpOffPlatformEnd", // 可移动下落平台-终点
   "stamp:stamp_x3pdepqoz2": "JudgeMask", // 判官面具
   "stamp:stamp_eg93sf09st": "PlayerStart", // 出生点
-  "stamp:stamp_n8derrft9k": "MeleeEnemy", // 弱小近战敌人; WeakMeleeEnemy until 2026-11-12, migrated by oldStampIds
+  "stamp:stamp_n8derrft9k": "MeleeEnemy", // 弱小近战敌人; WeakMeleeEnemy until 2026-11-12 (old revisions only)
   "stamp:stamp_fchrbmiwuv": "MoneyBox", // 钱盒; its size (tier) is left for the designer
   "stamp:stamp_68p6kkacbo": "Mechanism", // 机关
-  "stamp:stamp_8rf13o0y61": "RangedEnemy", // 弱小远程敌人; WeakRangedEnemy until 2026-11-12, migrated by oldStampIds
+  "stamp:stamp_8rf13o0y61": "RangedEnemy", // 弱小远程敌人; WeakRangedEnemy until 2026-11-12 (old revisions only)
   "stamp:stamp_c1ltxmjc8r": "Collectible", // 收集品
-  "stamp:stamp_mhtvocjkdf": "FlyingEnemy", // 弱小飞行敌人; WeakFlyingEnemy until 2026-11-12, migrated by oldStampIds
+  "stamp:stamp_mhtvocjkdf": "FlyingEnemy", // 弱小飞行敌人; WeakFlyingEnemy until 2026-11-12 (old revisions only)
   "stamp:stamp_j6qlyweyxk": "SavePoint", // 傩公傩母像
   "stamp:stamp_1jv47lsd5c": "MeleeEnemy", // 精英怪; EliteEnemy until 2026-11-12, then group 敌人 + 精英 until the designer picked 近战
   "stamp:stamp_1v066y5pnn": "Artifact", // 法器
-  "stamp:stamp_q0vtpgzrky": "MeleeEnemy", // 中等近战敌人; MediumMeleeEnemy until 2026-11-12, migrated by oldStampIds
+  "stamp:stamp_q0vtpgzrky": "MeleeEnemy", // 中等近战敌人; MediumMeleeEnemy until 2026-11-12 (old revisions only)
   "stamp:stamp_v4ca7wcnwq": "YinYangStatue", // 阴阳雕像; 阴 / 阳 (tier) is left for the designer
   "stamp:stamp_jxlxm355jp": "BaiLing", // 白灵
 };

@@ -429,37 +429,18 @@
     ["stamps", "stamp"],
   ];
 
-  /** Moves a stamp to the target of an oldStampIds entry ({ type, tier }, both optional), as far as the document's
-      categories have it: the type when it exists, and the tier when the type has it. An entry without a type makes the
-      stamp 未分类 (typeId null). Nothing changes when its type isn't in the categories. */
-  function applyOldStampId(el, old, vocab) {
-    if (old.type == null) {
-      el.typeId = null;
-      delete el.tier;
-      return;
-    }
-    const t = findType(vocab, "stamp", old.type);
-    if (!t) return;
-    el.typeId = t.id;
-    const tiers = tiersOfType(t);
-    if (old.tier != null && tiers && tiers.some((v) => v.id === old.tier)) el.tier = old.tier;
-    else delete el.tier;
-  }
-
   /** Copy of the document where
       - every stamp that picked only a group (`typeGroup`, from before submenus) becomes 未分类: typeId null, its group
         and tier dropped, its name kept;
       - every stamp exported incomplete (`pendingTypeId`, see buildExportDoc) gets its type back in typeId;
-      - every element whose typeId isn't a type of its layer is migrated: structures / edges to the renamed type whose
-        `oldIds` has it, stamps to the target of their `oldStampIds` entry (applyOldStampId);
-      - every element without a typeId field gets one if its name is exactly a type label of its layer, or a stamp
-        `oldStampIds` label.
+      - every element without a typeId field gets one if its name is exactly a type label of its layer.
       Stamp types come from the document's stampCategories (fillStampCategories first). Other typeIds are kept as-is,
-      including ones the vocabulary doesn't know and null (created in the editor, or 未分类 picked by hand). */
-  function migrateTypeIds(doc, types, oldStampIds) {
+      including ones the vocabulary doesn't know (shown 未分类) and null (created in the editor, or 未分类 picked by hand).
+      Old ids are not migrated: when the program renames a type or tier id, it rewrites the map files with a one-off
+      script instead. */
+  function migrateTypeIds(doc, types) {
     const out = JSON.parse(JSON.stringify(doc));
     const vocab = vocabOf(out, types);
-    const olds = oldStampIds || [];
     for (const [list, layer] of ELEMENT_LAYERS) {
       const layerTypes = typesForLayer(vocab, layer);
       for (const el of out[list] || []) {
@@ -476,17 +457,7 @@
         }
         if (el.typeId === undefined) {
           const t = layerTypes.find((x) => x.label === el.name);
-          const old = layer === "stamp" && !t ? olds.find((x) => x.label === el.name) : null;
           if (t) el.typeId = t.id;
-          else if (old) applyOldStampId(el, old, vocab);
-        } else if (el.typeId != null && !layerTypes.some((x) => x.id === el.typeId)) {
-          if (layer === "stamp") {
-            const old = olds.find((x) => x.id === el.typeId);
-            if (old) applyOldStampId(el, old, vocab);
-          } else {
-            const renamed = layerTypes.find((x) => (x.oldIds || []).includes(el.typeId));
-            if (renamed) el.typeId = renamed.id;
-          }
         }
       }
     }
@@ -523,10 +494,10 @@
   }
 
   /** Stamp categories (upgraded to the current shape; the defaults when the document has none; missing default types
-      and tiers added, addMissingDefaultEntries) -> old ids -> stamp anchors: the types every element loads as. */
+      and tiers added, addMissingDefaultEntries) -> types by name -> stamp anchors: the types every element loads as. */
   function migrateTypes(doc, typesFile) {
     const withCategories = addMissingDefaultEntries(fillStampCategories(doc, typesFile.defaultStampCategories), typesFile.defaultStampCategories);
-    return migrateStampAnchors(migrateTypeIds(withCategories, typesFile.types, typesFile.oldStampIds), typesFile.types);
+    return migrateStampAnchors(migrateTypeIds(withCategories, typesFile.types), typesFile.types);
   }
 
   /** Everything loading does to element types, in order: migrateTypes, then the dirs the types don't allow dropped

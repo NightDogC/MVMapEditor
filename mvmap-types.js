@@ -29,9 +29,8 @@
 
     /* structure / edge 的元素类型：Inspector 的"类型"下拉框从这里选，策划不能编辑。stamp 的类型不在这里，见下面的 defaultStampCategories。
        元素的名字只用于显示，UE 导入工具只看 typeId。
-         id       - 导出到 JSON 的 typeId，UE 设置里按它配置对应的类。改 id 时把旧 id 写进 oldIds，否则已有文件里的元素会变成"未分类"
+         id       - 导出到 JSON 的 typeId，UE 设置里按它配置对应的类。改 id 时写一次性脚本把已有地图文件里的旧 id 全部替换（编辑器不迁移旧 id），否则这些元素会变成"未分类"
          label    - 下拉框里显示的名字。旧文件里没有 typeId 的元素，名字和它完全一致时自动归为这个类型
-         oldIds    - （可选）这个类型以前用过的 id。加载文件时，typeId 是旧 id 的元素自动改成新 id
          layer    - 适用图层：structure（格子）/ edge（格边）。下拉框只列出当前图层的类型
          importMethod - 导入方式。auto（自动生成）：导入工具按它生成东西（项目类，或像地图联通那样用来算 Volume）；
                     manual（只放占位）：只生成占位标记，由人工摆放
@@ -49,7 +48,7 @@
        不在这里的名字加载后显示"未分类"，导出时不写 typeId。 */
     types: [
       // ── structure ──
-      { id: "Landscape", label: "地形", layer: "structure", importMethod: "auto", color: "#7c879b", emoji: "🧱", oldIds: ["Wall"] }, // 生成 BP_Ground，矩形合并（2026-10-21 由 Wall/墙体 改名）
+      { id: "Landscape", label: "地形", layer: "structure", importMethod: "auto", color: "#7c879b", emoji: "🧱" }, // 生成 BP_Ground，矩形合并（2026-10-21 由 Wall/墙体 改名）
       { id: "DamageTerrain", label: "刺", layer: "structure", importMethod: "auto", color: "#e0555f", emoji: "⚠️" }, // 生成 BP_Trap_DamageTerrainVolume
       { id: "OneWayDoor", label: "单向门", layer: "structure", importMethod: "manual", color: "#c9885a", emoji: "🚪" }, // 人工摆放
       { id: "HiddenArea", label: "隐藏区域", layer: "structure", importMethod: "manual", color: "#a97af0", emoji: "🕳️" }, // 人工摆放，对应的 MapVolume .01 也不自动生成
@@ -96,7 +95,8 @@
            anchorLocked - （可选）true 时 anchor 由类型决定：Inspector 不显示 anchor 下拉，导出时一律写这个类型的 anchor
            directions - （可选）允许的方向，规则同上面 structure / edge 类型的 directions，值写在每个点上（points[].dir）。
                       策划在分类面板里勾选（按 R、L、U、D 的顺序存，第一个是默认值）。和其他字段一样，这里的修改只影响新建的地图
-       默认分类的类型 id、档位 id 用可读的英文，UE 侧按它们配置，分类面板里锁定、不能改。策划在编辑器里新建的先用生成的 id，
+       默认分类的类型 id、档位 id 用可读的英文，UE 侧按它们配置，分类面板里锁定、不能改。程序要改其中一个 id 时，写一次性脚本把地图文件里的旧值
+       全部替换（编辑器不迁移旧 id，替换前先让策划提交本地改动）。策划在编辑器里新建的先用生成的 id，
        在面板里可以改成可读的英文。
        维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
        importMethod 设成 auto。所有地图打开后它就是 auto，id 也锁定了，不用改任何地图文件；忘了提 PR 时，UE 导入汇总会报一行提醒。
@@ -134,20 +134,5 @@
         { id: "HangPoint", label: "悬挂点", importMethod: "auto", color: "#e0a040", emoji: "🪝", anchor: "FloatInAir", anchorLocked: true },
       ],
     },
-
-    /* stamp 的旧 typeId：加载文件时，typeId 不是这份文档 stampCategories 里的类型、但在这里的元素，按 type / tier 改成对应的
-       类型、档位（都是默认分类里的 id）。档位在这份文档的类型里不存在时（比如策划删掉了"中等"），只迁类型、档位留空；
-       类型不存在时，元素保留原来的 typeId（显示"未分类"）。没写 type 的项，元素迁成未分类（typeId 为 null），名字保留。
-         id    - 旧 typeId，不能和默认分类里的类型 id 重复
-         label - （可选）没有 typeId 的旧元素，名字和它完全一致时也这样迁移
-       structure / edge 的旧 id 照旧写在上面类型的 oldIds 里。 */
-    oldStampIds: [
-      { id: "WeakMeleeEnemy", label: "弱小近战敌人", type: "MeleeEnemy", tier: "Weak" },
-      { id: "WeakRangedEnemy", label: "弱小远程敌人", type: "RangedEnemy", tier: "Weak" },
-      { id: "WeakFlyingEnemy", label: "弱小飞行敌人", type: "FlyingEnemy", tier: "Weak" },
-      { id: "MediumMeleeEnemy", label: "中等近战敌人", type: "MeleeEnemy", tier: "Medium" },
-      { id: "EliteEnemy", label: "精英怪" }, // 地面还是飞行不知道：迁成未分类，策划看名字选类型和档位
-      // MoneyBox、YinYangStatue 的 typeId 没变，不用写：打开后类型不变，档位没选
-    ],
   };
 });

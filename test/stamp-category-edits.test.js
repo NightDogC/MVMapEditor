@@ -210,7 +210,7 @@ test("an edited document still exports and loads back: incomplete stamps keep th
   const st = exported.stamps.find((s) => s.id === "batB");
   assert.deepEqual([st.typeId, st.pendingTypeId, st.tier], [undefined, "BatB", undefined]);
   // Defaults without BatB: loading would give a default type's deleted tier back (addMissingDefaultEntries).
-  const back = UE.migrateTypeData(exported, { types: [], defaultStampCategories: { submenus: [], types: [] }, oldStampIds: [] });
+  const back = UE.migrateTypeData(exported, { types: [], defaultStampCategories: { submenus: [], types: [] } });
   assert.deepEqual(typeIn(back, "BatB").tiers.map((v) => v.id), ["Weak"], "the file's categories, not the defaults");
   assert.deepEqual(status(back, "batB"), ["incomplete", "B（未选Strength）"]);
 });
