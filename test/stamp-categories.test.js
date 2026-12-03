@@ -385,3 +385,40 @@ test("migrateTypeData on a document with old categories: tiers picked from a gro
     ["Melee", "Elite", "complete"], ["Flying", "Weak", "complete"], ["Box", "Small", "complete"], [null, undefined, "unclassified"],
   ]);
 });
+
+// A default type added after designers' maps already had their own categories, claiming their elements by name.
+const HOOK = { id: "Hook", label: "Hook point", importMethod: "auto", color: "#aaaaaa", emoji: "h", anchor: "FloatInAir", anchorLocked: true, oldLabels: ["old hook"] };
+const WITH_HOOK = { types: STRUCTURE_TYPES, defaultStampCategories: { submenus: [], types: [...CATEGORIES.types, HOOK] }, oldStampIds: OLD_STAMP_IDS };
+const OWN_CATEGORIES = () => ({ submenus: [], types: [{ id: "Save", label: "Save", color: "#222222", emoji: "S" }] });
+
+test("migrateTypeData adds a default type the document's own categories lack when an untyped element's name claims it; its locked anchor follows", () => {
+  const out = UE.migrateTypeData({
+    stampCategories: OWN_CATEGORIES(),
+    stamps: [
+      { id: "a", name: "old hook", anchor: "SnapToGround", points: [] },
+      { id: "b", name: "Hook point", points: [] },
+      { id: "c", name: "Save", points: [] },
+    ],
+  }, WITH_HOOK);
+  const { importMethod, ...hookInDocument } = HOOK;
+  assert.deepEqual(out.stampCategories.types, [...OWN_CATEGORIES().types, hookInDocument], "added once, last, without importMethod");
+  assert.deepEqual(out.stamps.map((s) => [s.typeId, s.anchor]), [["Hook", "FloatInAir"], ["Hook", "FloatInAir"], ["Save", "SnapToGround"]]);
+});
+
+test("migrateTypeData adds no default type nothing claims: no matching name, or only elements already 未分类 (typeId null)", () => {
+  const unclaimed = UE.migrateTypeData({ stampCategories: OWN_CATEGORIES(), stamps: [{ id: "a", name: "something else", points: [] }] }, WITH_HOOK);
+  assert.deepEqual(unclaimed.stampCategories.types.map((t) => t.id), ["Save"]);
+  const deleted = UE.migrateTypeData({ stampCategories: OWN_CATEGORIES(), stamps: [{ id: "a", name: "old hook", typeId: null, anchor: "SnapToGround", points: [] }] }, WITH_HOOK);
+  assert.deepEqual(deleted.stampCategories.types.map((t) => t.id), ["Save"], "a type the designer deleted stays deleted");
+  assert.deepEqual([deleted.stamps[0].typeId, deleted.stamps[0].anchor], [null, "SnapToGround"]);
+});
+
+test("migrateTypeData keeps the document's own version of a default type, and gives a document without categories the defaults", () => {
+  const own = { ...HOOK, label: "renamed by the designer", color: "#000000" };
+  delete own.importMethod;
+  const kept = UE.migrateTypeData({ stampCategories: { submenus: [], types: [own] }, stamps: [{ id: "a", name: "Hook point", points: [] }] }, WITH_HOOK);
+  assert.deepEqual(kept.stampCategories.types, [own], "not added twice, not overwritten");
+  const fresh = UE.migrateTypeData({ stamps: [{ id: "a", name: "old hook", points: [] }] }, WITH_HOOK);
+  assert.deepEqual(fresh.stampCategories.types.map((t) => t.id), [...CATEGORIES.types.map((t) => t.id), "Hook"]);
+  assert.equal(fresh.stamps[0].typeId, "Hook");
+});

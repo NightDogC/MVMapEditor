@@ -85,6 +85,7 @@
          types    - 类型（列表平铺，id 在整份分类里唯一）：
            id       - 导出到 JSON 的 typeId，UE 设置里按它配置
            label    - 下拉框里显示的名字。没有 typeId 的旧元素，名字和它完全一致时自动归为这个类型
+           oldLabels - （可选）策划以前给这种元素起的名字。没有 typeId 的旧元素，名字和其中一个完全一致时也归为这个类型
            submenu  - （可选）所在子菜单的 id
            tierLabel - （有 tiers 时必填）档位名，Inspector 档位下拉的标题（"档位 Tier · 强弱"）
            tiers    - （可选）档位 [{ id, label }]，id 存进元素的 tier，在同一个类型里不重复。有档位的类型，元素选了档位才算选完
@@ -101,6 +102,9 @@
        在面板里可以改成可读的英文。
        维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
        importMethod 设成 auto。所有地图打开后它就是 auto，id 也锁定了，不用改任何地图文件；忘了提 PR 时，UE 导入汇总会报一行提醒。
+       新加的类型：已经有自己分类的地图不会自动多出它（这里的修改只影响新建的地图），除非地图里有没 typeId 的元素按名字
+       （label / oldLabels）归给它：打开时把这个类型补进地图的分类，元素归过去（mvmap-ue.js addClaimedDefaultTypes）。
+       所以策划已经用未分类元素画过的东西，把他们用的名字写进 oldLabels。
        UE 侧按 typeId 读配置的地方：NSProject/Config/DefaultEditor.ini 的 [/Script/NSProjectEditor.NSMVMapImportSettings]，
        ClassByTypeId（structure / edge 生成的类）、StampTypes（stamp 按类型、档位生成的东西）、PlaceholderIconByTypeId（占位图标）。
        manual 类型在 PlaceholderIconByTypeId 里也有图标，所以改 id、删类型之前，不能只看 importMethod。 */
@@ -128,6 +132,9 @@
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
         { id: "FlyingEnemy", label: "飞行", submenu: "Enemy", importMethod: "auto", color: "#b8c0cc", emoji: "🦇", anchor: "FloatInAir", anchorLocked: true, directions: ["R", "L"],
           tierLabel: "强弱", tiers: [{ id: "Weak", label: "弱小" }, { id: "Medium", label: "中等" }, { id: "Elite", label: "精英" }] },
+        // 悬挂点：玩家能抓住、悬在空中的点，生成 BP_LevelFacility_HangPoint，原点（能抓的位置）在图标中心，所以 anchor 锁定为悬空。
+        // 设计稿里的未分类 stamp "悬挂钩锁" 按名字归过来。放在最后：已有分类的地图打开时把它补在分类末尾，和新地图的顺序一致
+        { id: "HangPoint", label: "悬挂点", importMethod: "auto", color: "#e0a040", emoji: "🪝", anchor: "FloatInAir", anchorLocked: true, oldLabels: ["悬挂钩锁"] },
       ],
     },
 

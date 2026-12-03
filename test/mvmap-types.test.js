@@ -51,14 +51,14 @@ test("old ids never clash with a current id or another type's old id, so a renam
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, the phase-four stamps and PlayerStart", () => {
+test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, the phase-four stamps, PlayerStart and HangPoint", () => {
   const auto = [
     ...TYPES.types.filter((t) => UE.importMethodOf(t.id, t.layer, V) === "auto").map((t) => `${t.layer}:${t.id}`),
     ...CATS.types.filter((t) => UE.importMethodOf(t.id, "stamp", V) === "auto").map((t) => `stamp:${t.id}`),
   ].sort();
   assert.deepEqual(auto, [
     "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection", "edge:RetryEdge",
-    "stamp:FlyingEnemy", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:PlayerStart", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
+    "stamp:FlyingEnemy", "stamp:HangPoint", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:PlayerStart", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
     "structure:DamageTerrain", "structure:Landscape",
   ]);
 });
@@ -124,13 +124,13 @@ test("default stamp categories: 钱盒 and 阴阳雕像 have their own tiers; �
   assert.equal(UE.tiersOfType(typeOf("SavePoint")), null);
 });
 
-test("anchors: enemies lock ground / flying, everything else defaults to SnapToGround", () => {
+test("anchors: enemies lock ground / flying, hang points float, everything else defaults to SnapToGround", () => {
   for (const t of CATS.types) {
     if (t.anchor !== undefined) assert.ok(UE.STAMP_ANCHORS.includes(t.anchor), t.id);
     if (t.anchorLocked) assert.ok(t.anchor !== undefined, `${t.id}: locked without an anchor`);
   }
   const locked = Object.fromEntries(CATS.types.filter((t) => t.anchorLocked).map((t) => [t.id, t.anchor]));
-  assert.deepEqual(locked, { MeleeEnemy: "SnapToGround", RangedEnemy: "SnapToGround", FlyingEnemy: "FloatInAir" });
+  assert.deepEqual(locked, { MeleeEnemy: "SnapToGround", RangedEnemy: "SnapToGround", FlyingEnemy: "FloatInAir", HangPoint: "FloatInAir" });
   for (const t of CATS.types.filter((x) => !x.anchorLocked)) assert.equal(UE.defaultStampAnchor(t), "SnapToGround", t.id);
 });
 
@@ -175,7 +175,7 @@ test("old stamp ids migrate: weak enemies to their type + 弱小, MediumMeleeEne
 test("the Type dropdown with the default categories: the types outside 敌人, then the 敌人 section; structure and edge layers have one section", () => {
   const sections = UE.typePickerSections(V, "stamp").map((s) => [s.submenu && s.submenu.label, s.types.map((t) => t.id)]);
   assert.deepEqual(sections, [
-    [null, ["PlayerStart", "SavePoint", "Mechanism", "MoneyBox", "Collectible", "JudgeMask", "Artifact", "YinYangStatue", "BaiLing"]],
+    [null, ["PlayerStart", "SavePoint", "Mechanism", "MoneyBox", "Collectible", "JudgeMask", "Artifact", "YinYangStatue", "BaiLing", "HangPoint"]],
     ["敌人", ["MeleeEnemy", "RangedEnemy", "FlyingEnemy"]],
   ]);
   for (const layer of ["structure", "edge"]) assert.deepEqual(UE.typePickerSections(V, layer).map((s) => s.submenu), [null], layer);

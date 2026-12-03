@@ -121,3 +121,17 @@ test("nuosoul.mvmap.json: the export carries typeId on exactly the complete elem
     }
   }
 });
+
+test("nuosoul.mvmap.json: the designers' 悬挂钩锁 stamps load as HangPoint, floating, and export as auto", { skip }, () => {
+  const raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  const hooks = (raw.stamps || []).filter((s) => s.name === "悬挂钩锁" && !("typeId" in s)).map((s) => s.id);
+  if (!hooks.length) return; // already classified in this copy of the file
+  const doc = load();
+  for (const id of hooks) {
+    const st = doc.stamps.find((s) => s.id === id);
+    assert.deepEqual([st.typeId, st.anchor], ["HangPoint", "FloatInAir"], id);
+  }
+  const out = UE.buildExportDoc(doc, TYPES.regions, TYPES.types, TYPES.defaultStampCategories);
+  assert.equal(out.stampCategories.types.find((t) => t.id === "HangPoint").importMethod, "auto");
+  assert.ok(out.stamps.filter((s) => hooks.includes(s.id)).every((s) => s.typeId === "HangPoint" && s.anchor === "FloatInAir"));
+});
