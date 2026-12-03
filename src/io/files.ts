@@ -13,6 +13,9 @@ import { $, uid, clamp, saveBlob, slug } from "../util.ts";
 const ueErrorText = (errs: string[]) => "Region / room number problems (the UE importer will reject these rooms):\n\n• " + errs.join("\n• ");
 const categoryProblemText = (lines: string[]) =>
   "Stamp categories repaired on load (the file was edited by hand?). Stamps that used a dropped entry show red:\n\n• " + lines.join("\n• ");
+const directionProblemText = (lines: string[]) =>
+  "Directions (dir) the UE importer would reject, dropped on load: those items now face their type's default. Check them and export again:\n\n• " +
+  lines.join("\n• ");
 
 export function exportJSON(): void {
   const errs = UE.findUeFieldErrors(S.doc, REGIONS);
@@ -43,8 +46,9 @@ export function exportPNG(): void {
 }
 
 /** Opens `d` as the current map. `categoryProblems`: what loading cleaned out of a file's hand-edited stamp categories
-    (UE.stampCategoryProblems of the file as read), shown together with the region / room number problems. */
-export function loadDoc(d: unknown, categoryProblems: string[] = []): void {
+    (UE.stampCategoryProblems of the file as read); `directionProblems`: the dirs loading dropped (UE.directionProblems
+    of the file as read). Both are shown together with the region / room number problems. */
+export function loadDoc(d: unknown, categoryProblems: string[] = [], directionProblems: string[] = []): void {
   S.doc = migrateDoc(d);
   S.sel = null;
   S.activeRoomId = null;
@@ -61,6 +65,7 @@ export function loadDoc(d: unknown, categoryProblems: string[] = []): void {
   const parts = [
     errs.length ? ueErrorText(errs) : "",
     categoryProblems.length ? categoryProblemText(categoryProblems) : "",
+    directionProblems.length ? directionProblemText(directionProblems) : "",
   ].filter(Boolean);
   // after the map has had a chance to draw, so the user can see what the message is about
   if (parts.length) setTimeout(() => alert(parts.join("\n\n")), 50);
@@ -79,12 +84,13 @@ export function bindFiles(): void {
       try {
         const raw: unknown = JSON.parse(String(rd.result));
         const categoryProblems = UE.stampCategoryProblems(raw);
+        const directionProblems = UE.directionProblems(raw, TYPES_FILE);
         const d: MapDoc = migrateDoc(raw);
         d.id = uid("map"); // import as a new map, never clobber
         // the map you had open becomes the newest undo step, on top of its own history
         const before = snapshot();
         const history = undoStack.slice();
-        loadDoc(d, categoryProblems);
+        loadDoc(d, categoryProblems, directionProblems);
         undoStack.push(...history, before);
         while (undoStack.length > 120) undoStack.shift();
         renderUI();

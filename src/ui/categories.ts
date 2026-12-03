@@ -3,7 +3,7 @@
    repaired; the panel swaps it in as one undo step. It redraws on every commit while open, so undo / redo (Ctrl+Z / Y,
    or its own buttons) show up in it too. modals.ts opens it (this module stays free of modals.ts, which pulls in the
    renderer: panels.ts imports this one, and node tests import panels.ts through the store). */
-import type { MapDoc, StampAnchor, StampType } from "../model/types.ts";
+import type { MapDoc, StampAnchor, StampType, Direction } from "../model/types.ts";
 import { S, pushUndo, commit, undo, redo, undoStack, redoStack } from "../state/store.ts";
 import { STAMP_EMOJI, STRUCT_COLORS, pickEmoji } from "../model/constants.ts";
 import { UE, TYPES_FILE, IMPORT_TEXT, vocabOf, type StampUsageRef, type CategoryIdRef, type CategoryIdProblem } from "../ue.ts";
@@ -84,6 +84,17 @@ function tiersHtml(t: StampType): string {
     </div>`;
 }
 
+/** "方向 Dir" check boxes R L U D: the directions this type's stamps can face (mvmap-ue.js updateStampType directions);
+    the first ticked, in R L U D order, is the default. */
+function directionsHtml(t: StampType): string {
+  const id = esc(t.id);
+  const on = UE.directionsOfType(t) ?? [];
+  const boxes = UE.DIRECTIONS.map(
+    (d) => `<label class="check"><input type="checkbox" data-k="tdir:${id}:${d}" data-tdir="${id}" value="${d}" ${on.includes(d) ? "checked" : ""} /><span>${d}</span></label>`
+  ).join("");
+  return `<span class="cat-dirs" title="方向 Direction: the directions its stamps can face, each copy picks one in the inspector. The first ticked (R, L, U, D order) is the default; none: no direction">方向 ${boxes}</span>`;
+}
+
 function typeHtml(t: StampType): string {
   const vocab = vocabOf(S.doc);
   const sid = UE.submenuOfType(vocab, t)?.id ?? "";
@@ -102,6 +113,7 @@ function typeHtml(t: StampType): string {
         ${UE.STAMP_ANCHORS.map((a) => `<option value="${a}" ${UE.defaultStampAnchor(t) === a ? "selected" : ""}>${ANCHOR_TEXT[a]}</option>`).join("")}
       </select>
       <label class="check cat-lock" title="The type decides the anchor; the inspector hides the anchor dropdown"><input type="checkbox" data-k="tlock:${id}" data-tlock="${id}" ${t.anchorLocked ? "checked" : ""} /><span>锁定</span></label>
+      ${directionsHtml(t)}
       <span class="cat-import ${method}" title="导入方式 Import: what the UE importer does with it. Decided on the UE side, read-only here">${IMPORT_TEXT[method]}</span>
       ${usedTag({ type: t.id })}
       <button class="mini" data-deltype="${id}" title="Delete this type">×</button>
@@ -249,6 +261,14 @@ function bind(box: HTMLElement): void {
     (el) => (el.onchange = () => apply(UE.updateStampType(S.doc, el.dataset.tanchor!, { anchor: el.value as StampAnchor }))),
   );
   all<HTMLInputElement>("[data-tlock]").forEach((el) => (el.onchange = () => apply(UE.updateStampType(S.doc, el.dataset.tlock!, { anchorLocked: el.checked }))));
+  all<HTMLInputElement>("[data-tdir]").forEach(
+    (el) =>
+      (el.onchange = () => {
+        const id = el.dataset.tdir!;
+        const ticked = [...all<HTMLInputElement>("[data-tdir]")].filter((x) => x.dataset.tdir === id && x.checked).map((x) => x.value as Direction);
+        apply(UE.updateStampType(S.doc, id, { directions: ticked }));
+      })
+  );
   // moving a type only changes where the Type dropdown lists it: its tiers and its stamps stay
   all<HTMLSelectElement>("[data-tsubmenu]").forEach((el) => {
     el.onchange = () => apply(UE.moveStampType(S.doc, el.dataset.tsubmenu!, el.value || null), { focus: "tsubmenu:" + el.dataset.tsubmenu });

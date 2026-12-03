@@ -877,6 +877,17 @@ textarea {
 .cat-lock {
   padding: 0;
 }
+.cat-dirs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--tx-mute);
+}
+.cat-dirs .check {
+  padding: 0;
+  gap: 2px;
+}
 .cat-import {
   font-size: 10.5px;
   font-family: var(--mono);

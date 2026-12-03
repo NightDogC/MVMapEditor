@@ -1,5 +1,5 @@
 import { AREA_COLORS, NOTE_COLORS, PENCIL_COLORS, PENCIL_SIZE, STAMP_EMOJI, pickEmoji } from "./constants.ts";
-import type { MapDoc, Structure, EdgeStruct, Stamp, Rect, Seg, Pt, XY } from "./types.ts";
+import type { MapDoc, Structure, EdgeStruct, Stamp, Rect, Seg, Pt, XY, Direction } from "./types.ts";
 import { TICKS, toT, fromT, quantize } from "../geom/lattice.ts";
 import { normalize, type TRect } from "../geom/region.ts";
 import { orient, cleanPoly, overlapsRegion, type TPoly } from "../geom/poly.ts";
@@ -37,9 +37,13 @@ export function quantizeThickness(t: number): number | undefined {
   const q = Math.round(t * 1e4) / 1e4;
   return Number.isFinite(q) && q > 0 ? q : undefined;
 }
-/** The thickness `t` (band edges) is in cells on both sides. */
-export const segToT = (s: Seg): TSeg => seg(toT(s.x1), toT(s.y1), toT(s.x2), toT(s.y2), s.t);
-export const segFromT = (s: TSeg): Seg => seg(fromT(s.x1), fromT(s.y1), fromT(s.x2), fromT(s.y2), s.t);
+/** The thickness `t` (band edges) is in cells on both sides; the direction `dir` goes along. */
+export const segToT = (s: Seg): TSeg => seg(toT(s.x1), toT(s.y1), toT(s.x2), toT(s.y2), s.t, s.dir);
+export const segFromT = (s: TSeg): Seg => seg(fromT(s.x1), fromT(s.y1), fromT(s.x2), fromT(s.y2), s.t, s.dir);
+/** A `dir` as loaded: kept when it is one of R / L / U / D (spelled out here, not taken from mvmap-ue.js DIRECTIONS:
+    this module stays free of the browser globals so node tests can load it). Whether the item's type allows it is
+    checked after the types are known (mvmap-ue.js cleanDirections). */
+const loadedDir = (v: unknown): Direction | undefined => (v === "R" || v === "L" || v === "U" || v === "D" ? v : undefined);
 export const structT = (st: Structure): TRect[] => st.rects.map(rectToT);
 export const setStructT = (st: Structure, rs: TRect[]): void => void (st.rects = normalize(rs).map(rectFromT));
 /** Cell units -> ticks for a cut vertex: lattice values come back exact; a vertex a clip put on a rectangle's side
@@ -92,7 +96,7 @@ function cleanSegs(v: unknown): Seg[] {
   const ss = (Array.isArray(v) ? v : []).map(asObj).filter((s) => fin(s.x1, s.y1, s.x2, s.y2));
   // a thickness that isn't a positive number is dropped: the segment shows its type's default
   const thick = (t: unknown) => (fin(t) ? quantizeThickness(t as number) : undefined);
-  return normalizeSegs(ss.map((s) => segToT(seg(s.x1, s.y1, s.x2, s.y2, thick(s.t))))).map(segFromT);
+  return normalizeSegs(ss.map((s) => segToT(seg(s.x1, s.y1, s.x2, s.y2, thick(s.t), loadedDir(s.dir))))).map(segFromT);
 }
 /** Cuts as loaded: polygons of at least 3 finite points that still bite into the structure. */
 function cleanCuts(s: Structure): void {
@@ -121,6 +125,8 @@ function cleanPoints(v: unknown, usedIds: Set<string>): Pt[] {
     usedIds.add(id);
     const q: Pt = { id, x, y };
     if (typeof p.notes === "string" && p.notes) q.notes = p.notes;
+    const dir = loadedDir(p.dir);
+    if (dir) q.dir = dir;
     out.push(q);
   }
   return out;
@@ -212,5 +218,9 @@ export function migrate(input: unknown, migrateTypes?: (d: MapDoc) => MapDoc): M
     if (!(n.box && fin(n.box.dx, n.box.dy))) delete n.box;
   });
   d.version = DOC_VERSION;
-  return migrateTypes ? migrateTypes(d) : d;
+  if (!migrateTypes) return d;
+  const out = migrateTypes(d);
+  // the type step may drop segment directions (a wrong or the default one): segments that now match merge
+  for (const es of out.edgeStructs) setEdgeT(es, edgeT(es));
+  return out;
 }

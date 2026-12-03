@@ -1,0 +1,80 @@
+{
+  "about": [
+    "Shared cases for direction data: which directions a type declares, and which direction each point, segment or rect of an element has. The editor tests them in test/directions.test.mts (mvmap-ue.js); the UE importer's document parser tests the same file.",
+    "Directions are R, L, U, D (right, left, up, down on the map; y grows downward), case-sensitive.",
+    "declarations: a type's `directions` as written in a file (structure / edge types: the exported elementTypes; stamp types: stampCategories.types[]). A valid one is a non-empty list of distinct directions; its order matters and the first one is the default. Absent means the type has no directions.",
+    "  expect.directions + expect.default: the valid declaration; expect.error: true when it is malformed (not a list, an unknown or lower-case letter, a repeated one, an empty list). The editor repairs a malformed one on load and says so; the UE importer stops.",
+    "values: one element of a type declaring `directions` (null: the type declares none), and the `dir` of its items (points[], segs[] or rects[]: the rules are the same for all three). An item without a `dir` field has the type's default (none, when the type has no directions).",
+    "  expect[i] is about items[i]: { dir } is its direction (null: none), { error } a format error: unknown (dir is not one of R, L, U, D: null, numbers and lower case included), notAllowed (not in the type's directions), noDirections (the type declares none but the item has a dir).",
+    "The editor reports these errors when a file is loaded and drops the dir; the UE importer stops the whole import."
+  ],
+  "declarations": [
+    { "name": "right and left, right first", "directions": ["R", "L"], "expect": { "directions": ["R", "L"], "default": "R" } },
+    { "name": "left first: the default is left", "directions": ["L", "R"], "expect": { "directions": ["L", "R"], "default": "L" } },
+    { "name": "all four", "directions": ["R", "L", "U", "D"], "expect": { "directions": ["R", "L", "U", "D"], "default": "R" } },
+    { "name": "up and down only", "directions": ["U", "D"], "expect": { "directions": ["U", "D"], "default": "U" } },
+    { "name": "a single direction", "directions": ["D"], "expect": { "directions": ["D"], "default": "D" } },
+    { "name": "empty list", "directions": [], "expect": { "error": true } },
+    { "name": "unknown letter", "directions": ["R", "X"], "expect": { "error": true } },
+    { "name": "lower case", "directions": ["r", "l"], "expect": { "error": true } },
+    { "name": "repeated direction", "directions": ["R", "L", "R"], "expect": { "error": true } },
+    { "name": "not a list", "directions": "RL", "expect": { "error": true } },
+    { "name": "a number in the list", "directions": ["R", 1], "expect": { "error": true } }
+  ],
+  "values": [
+    {
+      "name": "no dir: the type's default",
+      "directions": ["R", "L"],
+      "items": [{}, {}],
+      "expect": [{ "dir": "R" }, { "dir": "R" }]
+    },
+    {
+      "name": "items of one element may face different ways",
+      "directions": ["R", "L"],
+      "items": [{ "dir": "L" }, { "dir": "R" }, {}],
+      "expect": [{ "dir": "L" }, { "dir": "R" }, { "dir": "R" }]
+    },
+    {
+      "name": "a declaration with left first defaults to left",
+      "directions": ["L", "R"],
+      "items": [{}, { "dir": "R" }],
+      "expect": [{ "dir": "L" }, { "dir": "R" }]
+    },
+    {
+      "name": "up and down",
+      "directions": ["U", "D"],
+      "items": [{ "dir": "U" }, { "dir": "D" }, {}],
+      "expect": [{ "dir": "U" }, { "dir": "D" }, { "dir": "U" }]
+    },
+    {
+      "name": "a valid direction the type doesn't allow",
+      "directions": ["R", "L"],
+      "items": [{ "dir": "U" }, { "dir": "D" }, { "dir": "L" }],
+      "expect": [{ "error": "notAllowed" }, { "error": "notAllowed" }, { "dir": "L" }]
+    },
+    {
+      "name": "not a direction at all",
+      "directions": ["R", "L"],
+      "items": [{ "dir": "X" }, { "dir": "r" }, { "dir": "" }, { "dir": "Right" }],
+      "expect": [{ "error": "unknown" }, { "error": "unknown" }, { "error": "unknown" }, { "error": "unknown" }]
+    },
+    {
+      "name": "not a string: null and numbers count as written",
+      "directions": ["R", "L"],
+      "items": [{ "dir": null }, { "dir": 1 }, { "dir": -1 }],
+      "expect": [{ "error": "unknown" }, { "error": "unknown" }, { "error": "unknown" }]
+    },
+    {
+      "name": "a type without directions: no direction, any dir is an error",
+      "directions": null,
+      "items": [{}, { "dir": "R" }, { "dir": "U" }],
+      "expect": [{ "dir": null }, { "error": "noDirections" }, { "error": "noDirections" }]
+    },
+    {
+      "name": "a type without directions and an unknown letter: unknown comes first",
+      "directions": null,
+      "items": [{ "dir": "X" }],
+      "expect": [{ "error": "unknown" }]
+    }
+  ]
+}

@@ -97,7 +97,7 @@ test("each copy keeps its own notes when dragged or carried by a room", () => {
   const { a } = setup();
   const room = { id: "r1", name: "R", areaId: S.doc.areas[0].id, color: null, notes: "", cells: ["0,0", "1,0"] };
   S.doc.rooms.push(room);
-  placeStamp(a, 0, 0, undefined, "boss here");
+  placeStamp(a, 0, 0, undefined, { notes: "boss here" });
   placeStamp(a, 9, 9);
   assert.equal(a.points[0].notes, "boss here");
   assert.ok(!("notes" in a.points[1]), "a copy without notes has no notes field");
@@ -108,6 +108,20 @@ test("each copy keeps its own notes when dragged or carried by a room", () => {
   const moved = moveStampPoint(a, carried, 5, 5)!;
   assert.equal(moved.notes, "boss here");
   assert.equal(a.points.find((p) => p.x === 9)!.notes, undefined);
+});
+
+test("each copy keeps its own direction when dragged or carried by a room; a copy without one has no dir field", () => {
+  const { a } = setup();
+  const room = { id: "r1", name: "R", areaId: S.doc.areas[0].id, color: null, notes: "", cells: ["0,0", "1,0"] };
+  S.doc.rooms.push(room);
+  placeStamp(a, 0, 0, undefined, { dir: "L" });
+  placeStamp(a, 9, 9);
+  assert.equal(a.points[0].dir, "L");
+  assert.ok(!("dir" in a.points[1]));
+  carryOffGrid(room, new Set(room.cells), () => false)(3, 2);
+  const carried = a.points.find((p) => p.x === 3 && p.y === 2)!;
+  assert.equal(carried.dir, "L");
+  assert.equal(moveStampPoint(a, carried, 5, 5)!.dir, "L");
 });
 
 test("a stamp from before per-copy notes that had no copies hands its notes to its first copy", () => {

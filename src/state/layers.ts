@@ -1,6 +1,6 @@
 /* Off-grid layers: structures (rect regions), edge structures (segments), stamps (points), notes.
    Geometry operations run in ticks (geom/lattice.ts); documents keep cell units. */
-import type { Structure, EdgeStruct, Stamp, Note, Room, Pt } from "../model/types.ts";
+import type { Structure, EdgeStruct, Stamp, Note, Room, Pt, Direction } from "../model/types.ts";
 import { STRUCT_COLORS, STAMP_EMOJI, NOTE_COLORS } from "../model/constants.ts";
 import { structT, setStructT, cutsT, setCutsT, edgeT, setEdgeT, newPointId } from "../model/doc.ts";
 import { TICKS, toT, fromT } from "../geom/lattice.ts";
@@ -207,13 +207,21 @@ export function drawThicknessOf(es: EdgeStruct): number | null {
 export function setSegThickness(es: EdgeStruct, segs: readonly TSeg[], t: number): boolean {
   const pick = new Set(segs);
   if (!eT(es).some((g) => pick.has(g) && g.t !== t)) return false;
-  setEdgeT(es, eT(es).map((g) => (pick.has(g) ? seg(g.x1, g.y1, g.x2, g.y2, t) : g)));
+  setEdgeT(es, eT(es).map((g) => (pick.has(g) ? seg(g.x1, g.y1, g.x2, g.y2, t, g.dir) : g)));
+  return true;
+}
+/** Give `segs` (some of eT(es)) direction `dir` (undefined: the type's default, stored as no dir; mvmap-ue.js
+    storedDir); collinear neighbours with the same direction and thickness merge with them. */
+export function setSegDir(es: EdgeStruct, segs: readonly TSeg[], dir: Direction | undefined): boolean {
+  const pick = new Set(segs);
+  if (!eT(es).some((g) => pick.has(g) && g.dir !== dir)) return false;
+  setEdgeT(es, eT(es).map((g) => (pick.has(g) ? seg(g.x1, g.y1, g.x2, g.y2, g.t, dir) : g)));
   return true;
 }
 /** For an edge structure whose type just stopped being a band edge: drop every segment thickness (collinear segments
     merge again), and take the stretches it shares with other edge structures away from them, as if just drawn. */
 export function dropThickness(es: EdgeStruct): void {
-  setEdgeT(es, eT(es).map((g) => seg(g.x1, g.y1, g.x2, g.y2)));
+  setEdgeT(es, eT(es).map((g) => seg(g.x1, g.y1, g.x2, g.y2, undefined, g.dir)));
   addEdgeSegs(es, eT(es));
 }
 
@@ -227,7 +235,7 @@ export function createEdgeStruct(): EdgeStruct {
 }
 const sameSegs = (a: TSeg[], b: TSeg[]) =>
   a.length === b.length &&
-  a.every((s, i) => s.x1 === b[i].x1 && s.y1 === b[i].y1 && s.x2 === b[i].x2 && s.y2 === b[i].y2 && s.t === b[i].t);
+  a.every((s, i) => s.x1 === b[i].x1 && s.y1 === b[i].y1 && s.x2 === b[i].x2 && s.y2 === b[i].y2 && s.t === b[i].t && s.dir === b[i].dir);
 /** Add segments to `es`; collinear overlaps leave whichever other set had them, unless either set is a band edge (a
     band edge and a platform can share a line). Within `es`, the new segments replace what lay under them (their
     thickness wins). */
@@ -315,15 +323,19 @@ export function createStamp(): Stamp {
   S.activeStampId = s.id;
   return s;
 }
+/** The fields a stamp copy has of its own, besides its position and id: they move, copy and paste with it. */
+export type CopyFields = Pick<Pt, "notes" | "dir">;
 const samePt = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 /** Put a copy of `st` at (x, y) (cell units, top-left); a stamp already at exactly that spot gives way (that point is
     deleted, its id with it). The new point gets a new id, or `id` when an existing point is being put back (a room move),
-    and the copy's `notes` when given (a room move, a paste). */
-export function placeStamp(st: Stamp, x: number, y: number, id: string = newPointId(), notes?: string): boolean {
+    and the copy's own fields (`notes`, `dir`) when given (a room move, a paste). */
+export function placeStamp(st: Stamp, x: number, y: number, id: string = newPointId(), copy: CopyFields = {}): boolean {
+  let notes = copy.notes;
   // a stamp from before per-copy notes that had no copies kept its notes: its first copy takes them
   if (!notes && st.notes) (notes = st.notes), (st.notes = "");
   const p: Pt = { id, x, y };
   if (notes) p.notes = notes;
+  if (copy.dir) p.dir = copy.dir;
   if (st.points.some((q) => samePt(q, p))) return false;
   for (const o of S.doc.stamps) if (o.points.some((q) => samePt(q, p))) o.points = o.points.filter((q) => !samePt(q, p));
   st.points = [...st.points, p];
@@ -515,7 +527,7 @@ export function carryOffGrid(room: Room, owned: Set<string>, ownsEdge: OwnsEdge)
     const DX = dx * TICKS, DY = dy * TICKS;
     for (const [st, m, cuts] of structs) paintStructShape(st, translate(m, DX, DY), cuts.map((c) => translatePoly(c, DX, DY)));
     for (const [es, segs] of edges) addEdgeSegs(es, translateSegs(segs, DX, DY));
-    for (const [st, p] of stamps) placeStamp(st, p.x + dx, p.y + dy, p.id, p.notes);
+    for (const [st, p] of stamps) placeStamp(st, p.x + dx, p.y + dy, p.id, p);
     // notes ride along; one already sitting exactly at the destination gives way
     const moving = new Set(notes);
     const landing = new Set(notes.map((n) => ck(n.x + dx, n.y + dy)));

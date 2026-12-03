@@ -161,6 +161,10 @@
       delete out.tiers;
       delete out.tierLabel;
     }
+    if ("directions" in out && !isDirectionDecl(out.directions)) {
+      report(`${where}: directions ${JSON.stringify(out.directions)} is not a list of distinct R, L, U, D, dropped`);
+      delete out.directions;
+    }
     return out;
   }
 
@@ -208,6 +212,95 @@
     const band = bandOfType(findType(vocab, "edge", typeId));
     return band ? band.thickness : null;
   }
+
+  /* ── directions ───────────────────────────────────────────────────
+     A type may declare `directions`: the directions its elements can face, a non-empty list of distinct R / L / U / D
+     (right, left, up, down on the map), the first one the default. Structure / edge types declare them in mvmap-types.js,
+     stamp types in the document's stampCategories (ticked in the category panel). A type without a declaration has no
+     directions. Each item of an element (stamp points[], edge segs[], structure rects[]) may carry `dir`; without one it
+     has its type's default. A `dir` that isn't one of R / L / U / D ("unknown"), isn't in the type's directions
+     ("notAllowed"), or is on an item whose type declares none ("noDirections") is a format error: reported when a file
+     is loaded and dropped, so the item takes the default. The UE importer applies the same rules and stops on such a
+     file; both test test/direction-cases.json. */
+
+  const DIRECTIONS = ["R", "L", "U", "D"];
+  const isDirection = (v) => DIRECTIONS.includes(v);
+
+  /** Whether `v` is a valid declaration: a non-empty list of distinct directions. */
+  const isDirectionDecl = (v) => Array.isArray(v) && v.length > 0 && v.every(isDirection) && new Set(v).size === v.length;
+
+  /** A type's directions, or null when it declares none (or a malformed declaration). */
+  const directionsOfType = (t) => (t && isDirectionDecl(t.directions) ? t.directions : null);
+
+  /** The default direction of a declaration (its first), or null for none. */
+  const defaultDirection = (allowed) => (allowed ? allowed[0] : null);
+
+  /** What is wrong with an item's `dir` under `allowed` (a type's directions, null for none): null when nothing (no
+      `dir` field at all is fine), else "unknown", "notAllowed" or "noDirections". A dir field that is present counts
+      as written, null included. */
+  function dirProblem(item, allowed) {
+    if (!item || !("dir" in item)) return null;
+    if (!isDirection(item.dir)) return "unknown";
+    if (!allowed) return "noDirections";
+    return allowed.includes(item.dir) ? null : "notAllowed";
+  }
+
+  /** An item's direction under `allowed`: its own when valid, else the default; null when the type has none. */
+  const dirOf = (item, allowed) => (allowed ? (dirProblem(item, allowed) === null && item && "dir" in item ? item.dir : allowed[0]) : null);
+
+  /** How a picked direction is stored: no `dir` for the default (so the item follows the type), the direction otherwise. */
+  const storedDir = (dir, allowed) => (dir === defaultDirection(allowed) ? undefined : dir);
+
+  /** Document list -> what its elements' items are called, where they are, and how one is named in a message. */
+  const DIRECTION_ITEMS = [
+    { list: "structures", layer: "structure", what: "Structure", items: "rects", item: (x, i) => `rect #${i + 1}` },
+    { list: "edgeStructs", layer: "edge", what: "Edge structure", items: "segs", item: (x, i) => `segment #${i + 1}` },
+    { list: "stamps", layer: "stamp", what: "Stamp", items: "points", item: (x, i) => (isId(x.id) ? `point ${x.id}` : `point #${i + 1}`) },
+  ];
+  const itemsOf = (el, items) => (isObj(el) && Array.isArray(el[items]) ? el[items] : []);
+
+  /** The element's directions (its type's), or null. */
+  const allowedDirsOf = (el, layer, vocab) => directionsOfType(elementTypeOf(el, layer, vocab));
+
+  const DIR_PROBLEM_TEXT = {
+    unknown: (dir) => `dir ${JSON.stringify(dir)} is not R, L, U or D`,
+    notAllowed: (dir, allowed) => `dir ${JSON.stringify(dir)} is not one of its type's directions (${allowed.join(", ")})`,
+    noDirections: (dir) => `dir ${JSON.stringify(dir)}, but its type has no directions`,
+  };
+
+  /** Copy of the element whose items keep only the dirs its type allows, and not the default one either (stored as no
+      dir, storedDir: two segments facing the default the same way then merge); the element itself when none goes. */
+  function withAllowedDirs(el, layer, vocab) {
+    const spec = DIRECTION_ITEMS.find((x) => x.layer === layer);
+    const allowed = allowedDirsOf(el, layer, vocab);
+    const items = itemsOf(el, spec.items);
+    const drops = (x) => isObj(x) && "dir" in x && (dirProblem(x, allowed) !== null || x.dir === defaultDirection(allowed));
+    if (!items.some(drops)) return el;
+    return Object.assign({}, el, {
+      [spec.items]: items.map((x) => {
+        if (!drops(x)) return x;
+        const { dir, ...rest } = x;
+        return rest;
+      }),
+    });
+  }
+
+  /** The document with every dir its item's type doesn't allow dropped (in place). Run when a file is loaded, after
+      the types are migrated, and on export. */
+  function cleanDirections(doc, vocab) {
+    for (const { list, layer } of DIRECTION_ITEMS) {
+      if (Array.isArray(doc[list])) doc[list] = doc[list].map((el) => (isObj(el) ? withAllowedDirs(el, layer, vocab) : el));
+    }
+    return doc;
+  }
+
+  /** Structure / edge types that declare directions, as export writes them for the UE importer (elementTypes). */
+  const elementTypesOf = (types) =>
+    (types || []).filter((t) => directionsOfType(t)).map((t) => ({ id: t.id, layer: t.layer, directions: t.directions.slice() }));
+
+  /** Stamp categories edit: a direction list from the panel's check boxes, in R, L, U, D order; null when it isn't one
+      (an unknown letter); [] for none ticked. */
+  const panelDirections = (v) => (Array.isArray(v) && v.every(isDirection) ? DIRECTIONS.filter((d) => v.includes(d)) : null);
 
   /** The submenu a stamp type is shown in, or null (none, or a submenu id the categories don't have). */
   const submenuOfType = (vocab, t) => (t && t.submenu != null ? findIn(vocab.stamp.submenus, t.submenu) : null);
@@ -264,7 +357,9 @@
       - tier only when it is one of its type's tiers.
       Stamp points keep their id as stored. The stamp categories are exported as they are, every type with its
       `importMethod` (importMethodOf) for the UE importer's summary. `defaults` is mvmap-types.js
-      defaultStampCategories. */
+      defaultStampCategories.
+      Directions: `elementTypes` lists the structure / edge types that declare directions ({ id, layer, directions }:
+      the UE importer doesn't read mvmap-types.js); a dir its item's type doesn't allow is dropped (cleanDirections). */
   function buildExportDoc(doc, regions, types, defaults) {
     const out = JSON.parse(JSON.stringify(doc));
     const vocab = vocabOf(out, types, defaults);
@@ -294,7 +389,8 @@
     if (isObj(out.stampCategories)) {
       for (const t of out.stampCategories.types || []) t.importMethod = importMethodOf(t.id, "stamp", vocab);
     }
-    return out;
+    out.elementTypes = elementTypesOf(types);
+    return cleanDirections(out, vocab);
   }
 
   /** Values of a stamp element's anchor, as the UE importer reads them: SnapToGround (on the ground) / FloatInAir. */
@@ -397,11 +493,38 @@
     return out;
   }
 
-  /** Everything loading does to element types, in order: stamp categories (upgraded to the current shape; the defaults
-      when the document has none) -> old ids -> stamp anchors. `typesFile` is mvmap-types.js. */
-  function migrateTypeData(doc, typesFile) {
+  /** Stamp categories (upgraded to the current shape; the defaults when the document has none) -> old ids -> stamp
+      anchors: the types every element loads as. */
+  function migrateTypes(doc, typesFile) {
     const withCategories = fillStampCategories(doc, typesFile.defaultStampCategories);
     return migrateStampAnchors(migrateTypeIds(withCategories, typesFile.types, typesFile.oldStampIds), typesFile.types);
+  }
+
+  /** Everything loading does to element types, in order: migrateTypes, then the dirs the types don't allow dropped
+      (cleanDirections; directionProblems says which). `typesFile` is mvmap-types.js. */
+  function migrateTypeData(doc, typesFile) {
+    const out = migrateTypes(doc, typesFile);
+    return cleanDirections(out, vocabOf(out, typesFile.types, typesFile.defaultStampCategories));
+  }
+
+  /** Every dir of the document that loading drops (dirProblem against the type its element loads as, migrateTypes),
+      one line each: element, item, what is wrong. Shown when a file is imported or opened; run on the file as read. */
+  function directionProblems(doc, typesFile) {
+    if (!isObj(doc)) return [];
+    const out = migrateTypes(doc, typesFile);
+    const vocab = vocabOf(out, typesFile.types, typesFile.defaultStampCategories);
+    const lines = [];
+    for (const { list, layer, what, items, item } of DIRECTION_ITEMS) {
+      for (const el of Array.isArray(out[list]) ? out[list] : []) {
+        if (!isObj(el)) continue;
+        const allowed = allowedDirsOf(el, layer, vocab);
+        itemsOf(el, items).forEach((x, i) => {
+          const problem = isObj(x) ? dirProblem(x, allowed) : null;
+          if (problem) lines.push(`${what} "${el.name}" (${el.id}) ${item(x, i)}: ${DIR_PROBLEM_TEXT[problem](x.dir, allowed)}`);
+        });
+      }
+    }
+    return lines;
   }
 
   /** A stamp leaving a type that locked its anchor gets SnapToGround back: that anchor was never the user's choice. */
@@ -459,8 +582,14 @@
       An id that isn't a type of this layer (the dropdown's "unknown: …" entry) changes nothing.
       The tier stays when the new type has it under the same tier label (keepsTier), else it goes.
       Stamps also get the new type's anchor when it locks one, and its default anchor when the element is brand-new or its
-      old type locked the anchor (that anchor was never the user's choice); otherwise they keep their anchor. */
+      old type locked the anchor (that anchor was never the user's choice); otherwise they keep their anchor.
+      The dirs of its items (points, segments, rects) that the new type doesn't allow go (withAllowedDirs); the input's
+      items are left as they are. */
   function chooseType(el, layer, typeId, vocab) {
+    return withAllowedDirs(chooseTypeFields(el, layer, typeId, vocab), layer, vocab);
+  }
+  /** chooseType without the direction repair: type, tier, name, colour, emoji, anchor. */
+  function chooseTypeFields(el, layer, typeId, vocab) {
     const out = Object.assign({}, el);
     const oldType = elementTypeOf(el, layer, vocab);
     const isNew = el.typeId == null && hasDefaultName(el, layer);
@@ -539,6 +668,8 @@
       if (oldTier && !tierOf(st, "stamp", va)) delete st.tier;
       st.anchor = stampAnchorOf(st, va);
     }
+    // a type that lost a direction (or its type) leaves its points facing the default
+    out.stamps = (out.stamps || []).map((st) => withAllowedDirs(st, "stamp", va));
     return out;
   }
 
@@ -645,12 +776,16 @@
 
   /** Fields of a type the panel edits. id (renameCategoryId), submenu (moveStampType) and the tiers (the tier edits)
       are not among them. */
-  const TYPE_FIELDS = ["label", "emoji", "color", "anchor", "anchorLocked"];
+  const TYPE_FIELDS = ["label", "emoji", "color", "anchor", "anchorLocked", "directions"];
   function patchType(t, patch) {
     for (const k of TYPE_FIELDS) {
       if (!patch || !(k in patch)) continue;
       const v = patch[k];
-      if (k === "anchor") {
+      if (k === "directions") {
+        const dirs = panelDirections(v);
+        if (dirs && dirs.length) t.directions = dirs;
+        else if (dirs) delete t.directions;
+      } else if (k === "anchor") {
         if (isStampAnchor(v)) t.anchor = v;
       } else if (k === "anchorLocked") {
         if (v) t.anchorLocked = true;
@@ -659,8 +794,10 @@
     }
   }
 
-  /** Type with `patch` ({ label, emoji, color, anchor, anchorLocked }, any of them) applied. Placed stamps keep their
-      emoji and colour; a type that locks its anchor sets its stamps' anchor. */
+  /** Type with `patch` ({ label, emoji, color, anchor, anchorLocked, directions }, any of them) applied. Placed stamps
+      keep their emoji and colour; a type that locks its anchor sets its stamps' anchor. `directions` are the ticked
+      ones, stored in R, L, U, D order (the first is the default), none ticked removes the field; a list with anything
+      but R / L / U / D changes nothing. Points facing a direction no longer allowed take the default. */
   function updateStampType(doc, id, patch) {
     return editCategories(doc, (c) => {
       const t = findIn(c.types, id);
@@ -758,5 +895,6 @@
     typesForLayer, elementTypeOf, isBandType, bandThicknessOf, migrateTypeIds, defaultElementName, chooseType, manualMarkOf,
     typePickerSections, stampCategorySections, submenuOfType, tiersOfType, tierOf, autoNameOf, chooseTier, elementStatusOf, statusLabelOf,
     STAMP_ANCHORS, defaultStampAnchor, isStampAnchorLocked, stampAnchorOf, migrateStampAnchors,
+    DIRECTIONS, isDirectionDecl, directionsOfType, defaultDirection, dirProblem, dirOf, storedDir, allowedDirsOf, directionProblems,
   };
 });

@@ -1,6 +1,7 @@
 /* Off-grid layer drawing: structures, edge structures, their labels, stamps, and the hand-placed markers. */
 import type { View } from "./view.ts";
-import type { Structure, EdgeStruct } from "../model/types.ts";
+import type { Structure, EdgeStruct, Stamp, Direction } from "../model/types.ts";
+import { UE, vocabOf } from "../ue.ts";
 import { CELL } from "../model/constants.ts";
 import { TICKS } from "../geom/lattice.ts";
 import { outline, bbox, type TRect, type TLine } from "../geom/region.ts";
@@ -15,6 +16,29 @@ const tPx = TICKS / CELL;
 /** Tick coordinate -> screen. */
 const sx = (V: View, t: number) => V.sx(t / tPx);
 const sy = (V: View, t: number) => V.sy(t / tPx);
+
+/* Direction arrows: an item of a type that declares directions (mvmap-ue.js「directions」) shows which way it faces, a
+   segment at its midpoint, a stamp copy at its tile's bottom-right corner. */
+const DIR_VEC: Record<Direction, [number, number]> = { R: [1, 0], L: [-1, 0], U: [0, -1], D: [0, 1] };
+/** A filled arrowhead centred on (cx, cy), `size` px from tip to back, pointing `dir`, outlined so it reads on any colour. */
+function drawDirArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: Direction, size: number, col: string): void {
+  const [ux, uy] = DIR_VEC[dir];
+  const h = size / 2, w = size * 0.45;
+  ctx.beginPath();
+  ctx.moveTo(cx + ux * h, cy + uy * h);
+  ctx.lineTo(cx - ux * h - uy * w, cy - uy * h + ux * w);
+  ctx.lineTo(cx - ux * h * 0.4, cy - uy * h * 0.4);
+  ctx.lineTo(cx - ux * h + uy * w, cy - uy * h - ux * w);
+  ctx.closePath();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(8,10,14,0.9)";
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+/** The directions of an edge structure's / stamp's type, or null. */
+const allowedDirsOf = (el: EdgeStruct | Stamp, layer: "edge" | "stamp") => UE.allowedDirsOf(el, layer, vocabOf(S.doc));
 
 const outlines = new WeakMap<object, TLine[]>();
 function outlineOf(rects: TRect[]): TLine[] {
@@ -222,6 +246,11 @@ export function drawEdgeStructs(ctx: CanvasRenderingContext2D, V: View): void {
       ctx.strokeStyle = shade(col, 0.3);
       strokeSegs(ctx, V, lit);
     }
+    const allowed = allowedDirsOf(es, "edge");
+    if (allowed) {
+      const size = Math.max(9, t * 3);
+      for (const g of segs) drawDirArrow(ctx, sx(V, (g.x1 + g.x2) / 2), sy(V, (g.y1 + g.y2) / 2), UE.dirOf(g, allowed)!, size, shade(col, 0.45));
+    }
   }
   ctx.restore();
 }
@@ -297,6 +326,7 @@ export function drawStamps(ctx: CanvasRenderingContext2D, V: View): void {
     const col = structColor(st);
     const isSel = st.id === selId;
     const alpha = markAlpha(st, "stamp");
+    const allowed = allowedDirsOf(st, "stamp");
     ctx.globalAlpha = alpha;
     for (const p of st.points) {
       const px = V.sx(p.x * CELL), py = V.sy(p.y * CELL);
@@ -327,6 +357,8 @@ export function drawStamps(ctx: CanvasRenderingContext2D, V: View): void {
         ctx.strokeStyle = "rgba(10,12,16,0.8)";
         ctx.stroke();
       }
+      // a type with directions: which way this copy faces, on its bottom-right corner
+      if (allowed && s >= 10) drawDirArrow(ctx, px + s - pad, py + s - pad, UE.dirOf(p, allowed)!, clamp(s * 0.38, 8, 16), shade(col, 0.45));
       if (showNames && !st.hideName && st.name) labels.push({ text: st.name, col, alpha, cx: px + s / 2, top: py, bottom: py + s });
     }
   }

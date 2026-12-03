@@ -4,11 +4,13 @@
    segments lie on the same line exactly when their (a, b, c) match. Along that line a point's position is
    t = a·x + b·y, an integer that grows in the canonical direction.
 
-   A segment may carry a thickness `t` (cells; band edges, see geom/band.ts). It is not a coordinate: every piece cut out
-   of a segment keeps it, and only collinear segments with the same thickness (or both none) merge. */
+   A segment may carry a thickness `t` (cells; band edges, see geom/band.ts) and a direction `dir` (types that declare
+   directions, see mvmap-ue.js). Neither is a coordinate: every piece cut out of a segment keeps them, and only collinear
+   segments with the same thickness and the same direction (or both none) merge. */
 
 import { gcd } from "./lattice.ts";
 import type { TRect } from "./region.ts";
+import type { Direction } from "../model/types.ts";
 
 export interface TSeg {
   x1: number;
@@ -17,21 +19,31 @@ export interface TSeg {
   y2: number;
   /** thickness in cells (band edges); absent: the type's default */
   t?: number;
+  /** direction (types with `directions`); absent: the type's default */
+  dir?: Direction;
 }
 interface P {
   x: number;
   y: number;
 }
+/** What a segment carries besides its ends. */
+type SegAttrs = Pick<TSeg, "t" | "dir">;
 
 const isZero = (s: TSeg) => s.x1 === s.x2 && s.y1 === s.y2;
-/** A segment from its coordinates, with thickness `t` when there is one. */
-export const seg = (x1: number, y1: number, x2: number, y2: number, t?: number): TSeg =>
-  t === undefined ? { x1, y1, x2, y2 } : { x1, y1, x2, y2, t };
+/** A segment from its coordinates, with thickness `t` and direction `dir` when there are. */
+export function seg(x1: number, y1: number, x2: number, y2: number, t?: number, dir?: Direction): TSeg {
+  const s: TSeg = { x1, y1, x2, y2 };
+  if (t !== undefined) s.t = t;
+  if (dir !== undefined) s.dir = dir;
+  return s;
+}
+/** A segment with new ends and the thickness and direction of `a`. */
+const withEnds = (a: SegAttrs, x1: number, y1: number, x2: number, y2: number): TSeg => seg(x1, y1, x2, y2, a.t, a.dir);
 
 /** Same segment pointing in the canonical direction (left to right; top to bottom when vertical). */
 export function canon(s: TSeg): TSeg {
-  if (s.x2 < s.x1 || (s.x2 === s.x1 && s.y2 < s.y1)) return seg(s.x2, s.y2, s.x1, s.y1, s.t);
-  return seg(s.x1, s.y1, s.x2, s.y2, s.t);
+  if (s.x2 < s.x1 || (s.x2 === s.x1 && s.y2 < s.y1)) return withEnds(s, s.x2, s.y2, s.x1, s.y1);
+  return withEnds(s, s.x1, s.y1, s.x2, s.y2);
 }
 
 interface Line {
@@ -74,23 +86,23 @@ interface Span {
   t2: number;
   p1: P;
   p2: P;
-  /** the segment's thickness */
-  th?: number;
+  /** the segment's thickness and direction */
+  attrs: SegAttrs;
 }
 function spanOf(l: Line, s: TSeg): Span {
   const c0 = canon(s);
   const p1 = { x: c0.x1, y: c0.y1 }, p2 = { x: c0.x2, y: c0.y2 };
-  return { t1: tOf(l, p1), t2: tOf(l, p2), p1, p2, th: s.t };
+  return { t1: tOf(l, p1), t2: tOf(l, p2), p1, p2, attrs: { t: s.t, dir: s.dir } };
 }
-const segOf = (sp: Span): TSeg => seg(sp.p1.x, sp.p1.y, sp.p2.x, sp.p2.y, sp.th);
+const segOf = (sp: Span): TSeg => withEnds(sp.attrs, sp.p1.x, sp.p1.y, sp.p2.x, sp.p2.y);
 
-/** Segments grouped by supporting line; with `byThickness`, by line and thickness. */
-function groupByLine(segs: readonly TSeg[], byThickness = false): Map<string, { line: Line; spans: Span[] }> {
+/** Segments grouped by supporting line; with `byAttrs`, by line, thickness and direction. */
+function groupByLine(segs: readonly TSeg[], byAttrs = false): Map<string, { line: Line; spans: Span[] }> {
   const m = new Map<string, { line: Line; spans: Span[] }>();
   for (const s of segs) {
     if (isZero(s)) continue;
     const line = lineOf(s);
-    const key = byThickness ? line.key + "|" + s.t : line.key;
+    const key = byAttrs ? line.key + "|" + s.t + "|" + s.dir : line.key;
     if (!m.has(key)) m.set(key, { line, spans: [] });
     m.get(key)!.spans.push(spanOf(line, s));
   }
@@ -98,11 +110,13 @@ function groupByLine(segs: readonly TSeg[], byThickness = false): Map<string, { 
 }
 
 const sortSegs = (segs: TSeg[]) =>
-  segs.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1 || a.y2 - b.y2 || a.x2 - b.x2 || (a.t ?? 0) - (b.t ?? 0));
+  segs.sort(
+    (a, b) => a.y1 - b.y1 || a.x1 - b.x1 || a.y2 - b.y2 || a.x2 - b.x2 || (a.t ?? 0) - (b.t ?? 0) || (a.dir ?? "").localeCompare(b.dir ?? "")
+  );
 
-/** Canonical form: zero-length segments dropped, collinear segments of the same thickness that overlap or touch end
-    to end merged. (Collinear segments of different thicknesses don't overlap inside one set: addEdgeSegs takes the old
-    one away under the new.) */
+/** Canonical form: zero-length segments dropped, collinear segments of the same thickness and direction that overlap
+    or touch end to end merged. (Collinear segments that differ in either don't overlap inside one set: addEdgeSegs
+    takes the old one away under the new.) */
 export function normalizeSegs(segs: readonly TSeg[]): TSeg[] {
   const out: TSeg[] = [];
   for (const { spans } of groupByLine(segs, true).values()) {
@@ -110,7 +124,7 @@ export function normalizeSegs(segs: readonly TSeg[]): TSeg[] {
     let cur: Span | null = null;
     for (const sp of spans) {
       if (cur && sp.t1 <= cur.t2) {
-        if (sp.t2 > cur.t2) cur = { t1: cur.t1, p1: cur.p1, t2: sp.t2, p2: sp.p2, th: cur.th };
+        if (sp.t2 > cur.t2) cur = { t1: cur.t1, p1: cur.p1, t2: sp.t2, p2: sp.p2, attrs: cur.attrs };
       } else {
         if (cur) out.push(segOf(cur));
         cur = sp;
@@ -174,7 +188,7 @@ function splitAt(s: TSeg, params: number[]): TSeg[] {
   const ts = params.map((u) => (flip ? 1 - u : u)).map((u) => sp.t1 + u * (sp.t2 - sp.t1));
   const pts: P[] = [sp.p1, ...ts.sort((a, b) => a - b).map((t) => pointAt(l, t)), sp.p2];
   const out: TSeg[] = [];
-  for (let i = 0; i + 1 < pts.length; i++) out.push(seg(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, s.t));
+  for (let i = 0; i + 1 < pts.length; i++) out.push(withEnds(s, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y));
   return out.filter((q) => !isZero(q));
 }
 
@@ -233,7 +247,7 @@ export function splitByCells(segs: readonly TSeg[], cell: number, inside: (mx: n
 }
 
 export const translateSegs = (segs: readonly TSeg[], dx: number, dy: number): TSeg[] =>
-  segs.map((s) => seg(s.x1 + dx, s.y1 + dy, s.x2 + dx, s.y2 + dy, s.t));
+  segs.map((s) => withEnds(s, s.x1 + dx, s.y1 + dy, s.x2 + dx, s.y2 + dy));
 
 const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
   Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
