@@ -446,6 +446,9 @@
     else delete el.tier;
   }
 
+  /** Whether an element named `name` is classified as type `t` by name: its label, or one of its `oldLabels`. */
+  const claimsByName = (t, name) => t.label === name || (t.oldLabels || []).includes(name);
+
   /** Copy of the document where
       - every stamp that picked only a group (`typeGroup`, from before submenus) becomes 未分类: typeId null, its group
         and tier dropped, its name kept;
@@ -475,7 +478,7 @@
           delete el.pendingTypeId;
         }
         if (el.typeId === undefined) {
-          const t = layerTypes.find((x) => x.label === el.name || (x.oldLabels || []).includes(el.name));
+          const t = layerTypes.find((x) => claimsByName(x, el.name));
           const old = layer === "stamp" && !t ? olds.find((x) => x.label === el.name) : null;
           if (t) el.typeId = t.id;
           else if (old) applyOldStampId(el, old, vocab);
@@ -493,23 +496,26 @@
     return out;
   }
 
-  /** Whether a stamp is left for migrateTypeIds to classify by its name: no typeId field, and nothing else (a
-      pendingTypeId, an old group) that decides its type. */
-  const isStampTypedByName = (st) => isObj(st) && !("typeId" in st) && !isId(st.pendingTypeId) && !(st.typeGroup != null);
-  const claimsByName = (t, name) => t.label === name || (t.oldLabels || []).includes(name);
+  /** Whether a stamp, as read from the file, is left for migrateTypeIds to classify by its name: no typeId field, and
+      nothing else (a pendingTypeId, an old group) that decides its type. migrateTypeIds itself checks typeId after
+      resolving those in place. */
+  const isStampTypedByName = (st) => isObj(st) && !("typeId" in st) && !isId(st.pendingTypeId) && st.typeGroup == null;
 
   /** Copy of the document (categories filled) with every default stamp type its own categories lack appended, without
-      importMethod, when an element would be classified as it by name (isStampTypedByName, its label or oldLabels) and
-      none of the document's own types claims that name. The way a type added to the defaults later (with oldLabels for
-      the designers' name) reaches maps that already have their own categories: those only take the defaults when they
-      have none. A type the designer deleted stays deleted: deleting it left its elements typeId null. */
+      importMethod, when an untyped element (isStampTypedByName) is named with one of the type's `oldLabels` and none of
+      the document's own types claims that name. The way a type added to the defaults later, with the name designers
+      already gave such elements in oldLabels, reaches maps that have their own categories: those only take the defaults
+      when they have none.
+      Only oldLabels, not the label: export leaves typeId out of 未分类 stamps, so after a designer deletes a default type,
+      exports and reopens the map, its stamps are untyped again under the type's label; matching labels would bring every
+      deleted default type back. A deleted type with oldLabels still comes back when its stamps keep such a name. */
   function addClaimedDefaultTypes(doc, defaults) {
     const out = clone(doc);
     const own = out.stampCategories.types;
     const names = (out.stamps || []).filter(isStampTypedByName).map((st) => st.name);
     for (const t of (defaults && Array.isArray(defaults.types) ? defaults.types : [])) {
       if (!isObj(t) || own.some((x) => x.id === t.id)) continue;
-      if (!names.some((n) => claimsByName(t, n) && !own.some((x) => claimsByName(x, n)))) continue;
+      if (!names.some((n) => (t.oldLabels || []).includes(n) && !own.some((x) => claimsByName(x, n)))) continue;
       const added = clone(t);
       delete added.importMethod;
       own.push(added);

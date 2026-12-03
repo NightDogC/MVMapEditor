@@ -102,8 +102,8 @@
        在面板里可以改成可读的英文。
        维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
        importMethod 设成 auto。所有地图打开后它就是 auto，id 也锁定了，不用改任何地图文件；忘了提 PR 时，UE 导入汇总会报一行提醒。
-       新加的类型：已经有自己分类的地图不会自动多出它（这里的修改只影响新建的地图），除非地图里有没 typeId 的元素按名字
-       （label / oldLabels）归给它：打开时把这个类型补进地图的分类，元素归过去（mvmap-ue.js addClaimedDefaultTypes）。
+       新加的类型：已经有自己分类的地图不会自动多出它（这里的修改只影响新建的地图），除非地图里有没 typeId 的元素的名字
+       在它的 oldLabels 里（只看 oldLabels，不看 label）：打开时把这个类型补进地图的分类，元素归过去（mvmap-ue.js addClaimedDefaultTypes）。
        所以策划已经用未分类元素画过的东西，把他们用的名字写进 oldLabels。
        UE 侧按 typeId 读配置的地方：NSProject/Config/DefaultEditor.ini 的 [/Script/NSProjectEditor.NSMVMapImportSettings]，
        ClassByTypeId（structure / edge 生成的类）、StampTypes（stamp 按类型、档位生成的东西）、PlaceholderIconByTypeId（占位图标）。

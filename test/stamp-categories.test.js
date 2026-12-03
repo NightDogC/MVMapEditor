@@ -405,11 +405,16 @@ test("migrateTypeData adds a default type the document's own categories lack whe
   assert.deepEqual(out.stamps.map((s) => [s.typeId, s.anchor]), [["Hook", "FloatInAir"], ["Hook", "FloatInAir"], ["Save", "SnapToGround"]]);
 });
 
-test("migrateTypeData adds no default type nothing claims: no matching name, or only elements already 未分类 (typeId null)", () => {
+test("migrateTypeData adds no default type nothing claims: no old label, only its label, or only elements already 未分类 (typeId null)", () => {
   const unclaimed = UE.migrateTypeData({ stampCategories: OWN_CATEGORIES(), stamps: [{ id: "a", name: "something else", points: [] }] }, WITH_HOOK);
   assert.deepEqual(unclaimed.stampCategories.types.map((t) => t.id), ["Save"]);
+  // A default type the designer deleted, then exported (export drops typeId null) and reopened: its stamps are
+  // untyped under its label again, and it stays deleted.
+  const exported = UE.migrateTypeData({ stampCategories: OWN_CATEGORIES(), stamps: [{ id: "a", name: "Hook point", anchor: "SnapToGround", points: [] }] }, WITH_HOOK);
+  assert.deepEqual(exported.stampCategories.types.map((t) => t.id), ["Save"], "the label alone doesn't bring a type back");
+  assert.deepEqual([exported.stamps[0].typeId, exported.stamps[0].anchor], [undefined, "SnapToGround"]);
   const deleted = UE.migrateTypeData({ stampCategories: OWN_CATEGORIES(), stamps: [{ id: "a", name: "old hook", typeId: null, anchor: "SnapToGround", points: [] }] }, WITH_HOOK);
-  assert.deepEqual(deleted.stampCategories.types.map((t) => t.id), ["Save"], "a type the designer deleted stays deleted");
+  assert.deepEqual(deleted.stampCategories.types.map((t) => t.id), ["Save"], "typeId null (before export) is never re-guessed");
   assert.deepEqual([deleted.stamps[0].typeId, deleted.stamps[0].anchor], [null, "SnapToGround"]);
 });
 
