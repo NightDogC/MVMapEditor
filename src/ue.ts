@@ -15,8 +15,6 @@ export interface FixedType {
   importMethod: ImportMethod;
   color: string;
   emoji: string;
-  oldIds?: string[];
-  oldLabels?: string[];
   /** edge types only: a band edge type and its default thickness in cells (mvmap-ue.js isBandType) */
   band?: { thickness: number };
   /** the directions its segments / rects can face, the first the default (mvmap-ue.js directionsOfType) */
@@ -24,20 +22,12 @@ export interface FixedType {
 }
 /** What a Type dropdown offers: a fixed structure / edge type, or a stamp type from the document's categories. */
 export type ElementType = FixedType | StampType;
-/** oldStampIds in mvmap-types.js: an old stamp typeId -> the type / tier its elements open with (no type: 未分类) */
-export interface OldStampId {
-  id: string;
-  label?: string;
-  type?: string;
-  tier?: string;
-}
-/** mvmap-types.js: the fixed types, the default stamp categories, regions and old stamp ids (not one document's types:
-    that is Vocab). */
+/** mvmap-types.js: the fixed types, the default stamp categories and regions (not one document's types: that is
+    Vocab). */
 export interface TypesFile {
   regions: Region[];
   types: FixedType[];
   defaultStampCategories: StampCategories;
-  oldStampIds: OldStampId[];
 }
 /** Element types of one document: the fixed structure / edge types, its stamp categories, and the default stamp
     categories, which say how UE imports each stamp type (mvmap-ue.js vocabOf). */
@@ -105,7 +95,7 @@ export interface UEApi {
   elementTypeOf(el: Typed, layer: ElementLayer, vocab: Vocab): ElementType | null;
   isBandType(typeId: string | null | undefined, vocab: Vocab): boolean;
   bandThicknessOf(typeId: string | null | undefined, vocab: Vocab): number | null;
-  migrateTypeIds<T extends MapDoc>(doc: T, types: FixedType[], oldStampIds?: OldStampId[]): T;
+  migrateTypeIds<T extends MapDoc>(doc: T, types: FixedType[]): T;
   defaultElementName(layer: ElementLayer, n: number): string;
   chooseType<T extends Typed>(el: T, layer: ElementLayer, typeId: string, vocab: Vocab): T;
   manualMarkOf(el: Typed, layer: ElementLayer, vocab: Vocab): "manual" | "unclassified" | null;
@@ -149,7 +139,6 @@ export const TYPES_FILE: TypesFile = (typeof window !== "undefined" && window.MV
   regions: [],
   types: [],
   defaultStampCategories: { submenus: [], types: [] },
-  oldStampIds: [],
 };
 export const REGIONS: Region[] = TYPES_FILE.regions;
 /** How an import method reads in the UI: 中文 English, as every UE-facing name there. */

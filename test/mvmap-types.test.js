@@ -37,28 +37,23 @@ test("every structure / edge type has a unique id, a known layer and import meth
   }
 });
 
-test("labels, old labels included, are unique within a layer, so a name can only ever match one type", () => {
+test("labels are unique within a layer, so a name can only ever match one type", () => {
   for (const layer of ["structure", "edge"]) {
-    const labels = TYPES.types.filter((t) => t.layer === layer).flatMap((t) => [t.label, ...(t.oldLabels || [])]);
+    const labels = TYPES.types.filter((t) => t.layer === layer).map((t) => t.label);
     assert.equal(new Set(labels).size, labels.length, layer);
   }
-  const stampLabels = [...CATS.types.map((t) => t.label), ...TYPES.oldStampIds.filter((o) => o.label).map((o) => o.label)];
+  const stampLabels = CATS.types.map((t) => t.label);
   assert.equal(new Set(stampLabels).size, stampLabels.length, "stamp");
 });
 
-test("old ids never clash with a current id or another type's old id, so a renamed id migrates to exactly one type", () => {
-  const ids = [...TYPES.types.flatMap((t) => [t.id, ...(t.oldIds || [])]), ...CATS.types.map((t) => t.id), ...TYPES.oldStampIds.map((o) => o.id)];
-  assert.equal(new Set(ids).size, ids.length);
-});
-
-test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, the phase-four stamps and PlayerStart", () => {
+test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, the phase-four stamps, PlayerStart and HangPoint", () => {
   const auto = [
     ...TYPES.types.filter((t) => UE.importMethodOf(t.id, t.layer, V) === "auto").map((t) => `${t.layer}:${t.id}`),
     ...CATS.types.filter((t) => UE.importMethodOf(t.id, "stamp", V) === "auto").map((t) => `stamp:${t.id}`),
   ].sort();
   assert.deepEqual(auto, [
     "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection", "edge:RetryEdge",
-    "stamp:FlyingEnemy", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:PlayerStart", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
+    "stamp:FlyingEnemy", "stamp:HangPoint", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:PlayerStart", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
     "structure:DamageTerrain", "structure:Landscape",
   ]);
 });
@@ -124,58 +119,20 @@ test("default stamp categories: 钱盒 and 阴阳雕像 have their own tiers; �
   assert.equal(UE.tiersOfType(typeOf("SavePoint")), null);
 });
 
-test("anchors: enemies lock ground / flying, everything else defaults to SnapToGround", () => {
+test("anchors: enemies lock ground / flying, hang points float, everything else defaults to SnapToGround", () => {
   for (const t of CATS.types) {
     if (t.anchor !== undefined) assert.ok(UE.STAMP_ANCHORS.includes(t.anchor), t.id);
     if (t.anchorLocked) assert.ok(t.anchor !== undefined, `${t.id}: locked without an anchor`);
   }
   const locked = Object.fromEntries(CATS.types.filter((t) => t.anchorLocked).map((t) => [t.id, t.anchor]));
-  assert.deepEqual(locked, { MeleeEnemy: "SnapToGround", RangedEnemy: "SnapToGround", FlyingEnemy: "FloatInAir" });
+  assert.deepEqual(locked, { MeleeEnemy: "SnapToGround", RangedEnemy: "SnapToGround", FlyingEnemy: "FloatInAir", HangPoint: "FloatInAir" });
   for (const t of CATS.types.filter((x) => !x.anchorLocked)) assert.equal(UE.defaultStampAnchor(t), "SnapToGround", t.id);
-});
-
-test("oldStampIds: unique ids, and every target names a type of the default categories and one of its tiers", () => {
-  const olds = TYPES.oldStampIds.map((o) => o.id);
-  assert.equal(new Set(olds).size, olds.length);
-  for (const o of TYPES.oldStampIds) {
-    assert.deepEqual(Object.keys(o).filter((k) => !["id", "label", "type", "tier"].includes(k)), [], `${o.id}: unknown fields`);
-    if (o.type === undefined) {
-      assert.equal(o.tier, undefined, `${o.id}: a tier without a type`);
-      continue;
-    }
-    const t = CATS.types.find((x) => x.id === o.type);
-    assert.ok(t, `${o.id}: no type ${o.type}`);
-    if (o.tier !== undefined) assert.ok((t.tiers || []).some((v) => v.id === o.tier), `${o.id}: ${o.type} has no tier ${o.tier}`);
-  }
-});
-
-test("old stamp ids migrate: weak enemies to their type + 弱小, MediumMeleeEnemy to 近战 + 中等, EliteEnemy to 未分类; MoneyBox and YinYangStatue keep their type with no tier picked", () => {
-  const ids = ["WeakMeleeEnemy", "WeakRangedEnemy", "WeakFlyingEnemy", "MediumMeleeEnemy", "EliteEnemy", "MoneyBox", "YinYangStatue"];
-  const doc = { stamps: ids.map((typeId, i) => ({ id: "s" + i, name: "x" + i, typeId, points: [] })) };
-  doc.stamps.push({ id: "byName", name: "弱小近战敌人", points: [] }, { id: "box", name: "钱盒", points: [] }, { id: "elite", name: "精英怪", points: [] });
-  const out = UE.migrateTypeData(doc, TYPES);
-  const ov = UE.vocabOf(out, TYPES.types, CATS);
-  assert.deepEqual(out.stamps.map((s) => [s.name, s.typeId, s.tier, UE.statusLabelOf(s, "stamp", ov)]), [
-    ["x0", "MeleeEnemy", "Weak", ""],
-    ["x1", "RangedEnemy", "Weak", ""],
-    ["x2", "FlyingEnemy", "Weak", ""],
-    ["x3", "MeleeEnemy", "Medium", ""],
-    ["x4", null, undefined, "未分类"],
-    ["x5", "MoneyBox", undefined, "钱盒（未选大小）"],
-    ["x6", "YinYangStatue", undefined, "阴阳雕像（未选阴阳）"],
-    ["弱小近战敌人", "MeleeEnemy", "Weak", ""],
-    ["钱盒", "MoneyBox", undefined, "钱盒（未选大小）"],
-    ["精英怪", null, undefined, "未分类"],
-  ]);
-  assert.deepEqual(out.stamps.slice(0, 4).map((s) => s.anchor), ["SnapToGround", "SnapToGround", "FloatInAir", "SnapToGround"]);
-  const exported = UE.buildExportDoc(out, TYPES.regions, TYPES.types, CATS);
-  assert.deepEqual(exported.stamps.map((s) => s.typeId ?? null), ["MeleeEnemy", "RangedEnemy", "FlyingEnemy", "MeleeEnemy", null, null, null, "MeleeEnemy", null, null]);
 });
 
 test("the Type dropdown with the default categories: the types outside 敌人, then the 敌人 section; structure and edge layers have one section", () => {
   const sections = UE.typePickerSections(V, "stamp").map((s) => [s.submenu && s.submenu.label, s.types.map((t) => t.id)]);
   assert.deepEqual(sections, [
-    [null, ["PlayerStart", "SavePoint", "Mechanism", "MoneyBox", "Collectible", "JudgeMask", "Artifact", "YinYangStatue", "BaiLing"]],
+    [null, ["PlayerStart", "SavePoint", "Mechanism", "MoneyBox", "Collectible", "JudgeMask", "Artifact", "YinYangStatue", "BaiLing", "HangPoint"]],
     ["敌人", ["MeleeEnemy", "RangedEnemy", "FlyingEnemy"]],
   ]);
   for (const layer of ["structure", "edge"]) assert.deepEqual(UE.typePickerSections(V, layer).map((s) => s.submenu), [null], layer);
