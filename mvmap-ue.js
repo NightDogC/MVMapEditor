@@ -71,46 +71,9 @@
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const isId = (v) => typeof v === "string" && v !== "";
 
-  /* Loading categories. Two steps:
-     1. upgradeCategoryShape: categories written before they matched UE (`groups` with a tier each, a type's `tier`
-        object, `group`, `generate`) take the current shape. A format upgrade, not a fault of the file: not reported.
-     2. cleaning hand-edited categories. Every cleaning step calls `report(line)` with what it dropped or filled in, so
-        loading a file can say so (stampCategoryProblems) instead of changing it silently. The editor itself never
-        writes anything these steps change. */
-
-  /** A pre-upgrade tier object { label, values } as { tierLabel, tiers }; null when it isn't one. */
-  const splitOldTier = (tier) => (isObj(tier) ? { tierLabel: tier.label, tiers: tier.values } : null);
-
-  /** Categories in the current shape, upgraded in place:
-      - each group becomes a submenu (id and label kept), its tier copied to every type inside it;
-      - a type's `group` becomes `submenu`, its own `tier` splits into `tierLabel` + `tiers` (a type inside a group
-        with a tier took the group's, so its own is dropped then);
-      - `generate` and `importMethod` go: the import method comes from mvmap-types.js (importMethodOf).
-      Categories already in the current shape stay as they are. */
-  function upgradeCategoryShape(c) {
-    const groups = Array.isArray(c.groups) ? c.groups.filter((g) => isObj(g) && isId(g.id)) : [];
-    if ("groups" in c) {
-      if (!("submenus" in c)) c.submenus = groups.map((g) => ({ id: g.id, label: g.label }));
-      delete c.groups;
-    }
-    for (const t of Array.isArray(c.types) ? c.types : []) {
-      if (!isObj(t)) continue;
-      if ("group" in t) {
-        if (!("submenu" in t)) t.submenu = t.group;
-        delete t.group;
-      }
-      const group = groups.find((g) => g.id === t.submenu);
-      const fromGroup = !!(group && group.tier);
-      const tier = splitOldTier(fromGroup ? group.tier : t.tier);
-      if (fromGroup || "tier" in t) {
-        delete t.tier;
-        if (tier && !("tiers" in t)) Object.assign(t, clone(tier));
-      }
-      delete t.generate;
-      delete t.importMethod;
-    }
-    return c;
-  }
+  /* Loading categories: hand-edited categories are cleaned. Every cleaning step calls `report(line)` with what it dropped
+     or filled in, so loading a file can say so (stampCategoryProblems) instead of changing it silently. The editor itself
+     never writes anything these steps change. */
 
   /** A list field that is there but isn't a list counts as empty, and is reported. */
   function listOf(list, what, report) {
@@ -136,6 +99,8 @@
   function cleanType(x, report) {
     const where = `Type "${x.id}"`;
     const out = labelled(x, where, report);
+    // export writes each type's importMethod for the UE importer; the editor takes it from mvmap-types.js (importMethodOf)
+    delete out.importMethod;
     const filled = [];
     if (typeof out.emoji !== "string") {
       out.emoji = "";
@@ -168,22 +133,22 @@
     return out;
   }
 
-  /** The document's stamp categories upgraded to the current shape and cleaned (entries without an id, repeated ids
-      and malformed tiers dropped, missing fields filled), or a copy of `defaults` when it has none (without
-      `importMethod`: that stays in mvmap-types.js); with the lines saying what the cleaning changed. */
+  /** The document's stamp categories cleaned (entries without an id, repeated ids and malformed tiers dropped, missing
+      fields filled), or a copy of `defaults` when it has none (without `importMethod`: that stays in mvmap-types.js);
+      with the lines saying what the cleaning changed. */
   function cleanStampCategories(doc, defaults) {
     const problems = [];
     const report = (line) => problems.push(line);
     const has = doc != null && doc.stampCategories != null;
     if (has && !isObj(doc.stampCategories)) report("stampCategories: not an object, the default categories used");
-    const c = upgradeCategoryShape(has && isObj(doc.stampCategories) ? clone(doc.stampCategories) : clone(defaults || EMPTY_CATEGORIES));
+    const c = has && isObj(doc.stampCategories) ? clone(doc.stampCategories) : clone(defaults || EMPTY_CATEGORIES);
     const submenus = withIds(listOf(c.submenus, "submenus", report), "Submenu", report).map((s) => labelled(s, `Submenu "${s.id}"`, report));
     const types = withIds(listOf(c.types, "types", report), "Type", report).map((t) => cleanType(t, report));
     return { categories: { ...c, submenus, types }, problems };
   }
 
-  /** Copy of the document with stamp categories: its own, upgraded and cleaned so an old or hand-edited file can't
-      break the editor, else a copy of `defaults` (cleanStampCategories). */
+  /** Copy of the document with stamp categories: its own, cleaned so a hand-edited file can't break the editor, else a
+      copy of `defaults` (cleanStampCategories). */
   function fillStampCategories(doc, defaults) {
     const out = clone(doc);
     out.stampCategories = cleanStampCategories(doc, defaults).categories;
@@ -191,7 +156,7 @@
   }
 
   /** What loading would change in the document's own stamp categories, one line each (empty when nothing, or when it
-      has none). Upgrading old categories to the current shape is not among them. Shown when a file is imported. */
+      has none). Shown when a file is imported. */
   const stampCategoryProblems = (doc) => cleanStampCategories(doc, EMPTY_CATEGORIES).problems;
 
   /** Element types offered in a layer's "Type" dropdown. layer: "structure" | "edge" | "stamp". */
@@ -414,7 +379,7 @@
   }
 
   /** Copy of the document where every stamp's anchor is its effective one (stampAnchorOf): missing or unknown anchors get
-      the type's default, locked types get theirs. Run after migrateTypeIds, so migrated types give the right default. */
+      the type's default, locked types get theirs. Run after restorePendingTypeIds, so those stamps get their type's. */
   function migrateStampAnchors(doc, types) {
     const out = JSON.parse(JSON.stringify(doc));
     const vocab = vocabOf(out, types);
@@ -429,37 +394,15 @@
     ["stamps", "stamp"],
   ];
 
-  /** Copy of the document where
-      - every stamp that picked only a group (`typeGroup`, from before submenus) becomes 未分类: typeId null, its group
-        and tier dropped, its name kept;
-      - every stamp exported incomplete (`pendingTypeId`, see buildExportDoc) gets its type back in typeId;
-      - every element without a typeId field gets one if its name is exactly a type label of its layer.
-      Stamp types come from the document's stampCategories (fillStampCategories first). Other typeIds are kept as-is,
-      including ones the vocabulary doesn't know (shown 未分类) and null (created in the editor, or 未分类 picked by hand).
-      Old ids are not migrated: when the program renames a type or tier id, it rewrites the map files with a one-off
-      script instead. */
-  function migrateTypeIds(doc, types) {
+  /** Copy of the document where every stamp exported incomplete (`pendingTypeId`, see buildExportDoc) gets its type
+      back in typeId. Every other typeId is kept as-is, including ones the vocabulary doesn't know (shown 未分类); an
+      element without one is 未分类 (it is never typed by its name). */
+  function restorePendingTypeIds(doc) {
     const out = JSON.parse(JSON.stringify(doc));
-    const vocab = vocabOf(out, types);
-    for (const [list, layer] of ELEMENT_LAYERS) {
-      const layerTypes = typesForLayer(vocab, layer);
-      for (const el of out[list] || []) {
-        if ("typeGroup" in el) {
-          if (el.typeId == null && el.typeGroup != null) {
-            el.typeId = null;
-            delete el.tier;
-          }
-          delete el.typeGroup;
-        }
-        if ("pendingTypeId" in el) {
-          if (el.typeId === undefined && isId(el.pendingTypeId)) el.typeId = el.pendingTypeId;
-          delete el.pendingTypeId;
-        }
-        if (el.typeId === undefined) {
-          const t = layerTypes.find((x) => x.label === el.name);
-          if (t) el.typeId = t.id;
-        }
-      }
+    for (const el of out.stamps || []) {
+      if (!("pendingTypeId" in el)) continue;
+      if (el.typeId === undefined && isId(el.pendingTypeId)) el.typeId = el.pendingTypeId;
+      delete el.pendingTypeId;
     }
     return out;
   }
@@ -493,11 +436,11 @@
     return out;
   }
 
-  /** Stamp categories (upgraded to the current shape; the defaults when the document has none; missing default types
-      and tiers added, addMissingDefaultEntries) -> types by name -> stamp anchors: the types every element loads as. */
+  /** Stamp categories (the defaults when the document has none; missing default types and tiers added,
+      addMissingDefaultEntries) -> pending stamp types restored -> stamp anchors: the types every element loads as. */
   function migrateTypes(doc, typesFile) {
     const withCategories = addMissingDefaultEntries(fillStampCategories(doc, typesFile.defaultStampCategories), typesFile.defaultStampCategories);
-    return migrateStampAnchors(migrateTypeIds(withCategories, typesFile.types), typesFile.types);
+    return migrateStampAnchors(restorePendingTypeIds(withCategories), typesFile.types);
   }
 
   /** Everything loading does to element types, in order: migrateTypes, then the dirs the types don't allow dropped
@@ -573,8 +516,8 @@
     return !!(tierId != null && oldType && tiers && tiersOfType(oldType) && oldType.tierLabel === newType.tierLabel && tiers.some((v) => v.id === tierId));
   }
 
-  /** Copy of the element after picking `typeId` in its Type dropdown ("" = 未分类, stored as null so loading never
-      re-guesses it, and dropping the tier).
+  /** Copy of the element after picking `typeId` in its Type dropdown ("" = 未分类, stored as null, and dropping the
+      tier).
       A brand-new element (typeId null or missing, default name) also takes the type's name (autoNameOf: "submenu·type"
       for a stamp type in a submenu, plus the tier it keeps) and colour, and its emoji on stamps.
       An element still named by the editor after its old type (autoNameOf, with or without its tier: "敌人·近战",
@@ -892,7 +835,7 @@
     setStampTierLabel, removeStampTiers, addStampTier, renameStampTier, removeStampTier, countStampsUsing,
     roomCode, parseRoomNumber, findUeFieldErrors, buildExportDoc, findRegion,
     vocabOf, fillStampCategories, stampCategoryProblems, migrateTypeData, importMethodOf,
-    typesForLayer, elementTypeOf, isBandType, bandThicknessOf, migrateTypeIds, defaultElementName, chooseType, manualMarkOf,
+    typesForLayer, elementTypeOf, isBandType, bandThicknessOf, restorePendingTypeIds, defaultElementName, chooseType, manualMarkOf,
     typePickerSections, stampCategorySections, submenuOfType, tiersOfType, tierOf, autoNameOf, chooseTier, elementStatusOf, statusLabelOf,
     STAMP_ANCHORS, defaultStampAnchor, isStampAnchorLocked, stampAnchorOf, migrateStampAnchors,
     DIRECTIONS, isDirectionDecl, directionsOfType, defaultDirection, dirProblem, dirOf, storedDir, allowedDirsOf, directionProblems,

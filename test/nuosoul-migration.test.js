@@ -1,5 +1,5 @@
 "use strict";
-// Migrates the real designer map (Export/nuosoul.mvmap.json, not tracked in git) with the real vocabulary.
+// Loads the real designer map (Export/nuosoul.mvmap.json, not tracked in git) with the real vocabulary.
 // Skipped when that file isn't on this machine.
 //
 // The file keeps changing as designers draw, so nothing here depends on how many elements it has. The first test
@@ -27,7 +27,7 @@ const EXPECTED = {
   "structure:struct_8jcfvwm1jb": "ArenaGate", // 战斗门
   "edge:edge_68ys8zzp06": "OneWayDoorBreakableSide", // 单向门可破坏侧
   "edge:edge_kp4p05hs3u": "JumpOffPlatform", // 可下落平台
-  "edge:edge_vksb8vt3g9": "MapConnection", // 地图联通; unclassified until 2026-11-10, migrated by its label
+  "edge:edge_vksb8vt3g9": "MapConnection", // 地图联通; unclassified until 2026-11-10
   "edge:edge_omlrq7812m": "MovableJumpOffPlatformStart", // 可移动下落平台-起点
   "edge:edge_rav0bfxe5d": "MovableJumpOffPlatformEnd", // 可移动下落平台-终点
   "stamp:stamp_x3pdepqoz2": "JudgeMask", // 判官面具
@@ -76,7 +76,7 @@ test("nuosoul.mvmap.json: the elements it had on 2026-10-19 are still classified
   for (const key of present) assert.equal(got[key], EXPECTED[key], key);
 });
 
-test("nuosoul.mvmap.json: stamps keep their type and a valid tier through the category upgrade", { skip }, () => {
+test("nuosoul.mvmap.json: stamps keep their type and a valid tier", { skip }, () => {
   const doc = load();
   const vocab = UE.vocabOf(doc, TYPES.types, TYPES.defaultStampCategories);
   // [type, had a tier] as picked in Perforce revision #6 (2026-11-17), when 强弱 still hung on the group 敌人. Which tier
@@ -100,10 +100,16 @@ test("nuosoul.mvmap.json: stamps keep their type and a valid tier through the ca
     if (hadTier || el.tier != null) assert.ok(tier, `${el.id}: no tier of ${type} (stored: ${el.tier})`);
     assert.equal(UE.statusLabelOf(el, "stamp", vocab) === "", !!tier, `${el.id}: complete exactly when it has a tier`);
   }
-  assert.ok(doc.stamps.every((el) => !("typeGroup" in el)), "no group-only stamps are left");
-  const defaults = { ...TYPES.defaultStampCategories, types: TYPES.defaultStampCategories.types.map(({ importMethod, ...t }) => t) };
-  assert.deepEqual(doc.stampCategories, defaults, "the file's categories (the old defaults) upgrade to exactly the new defaults");
-  assert.deepEqual(UE.stampCategoryProblems(JSON.parse(fs.readFileSync(FILE, "utf8"))), [], "the upgrade is not reported");
+  assert.deepEqual(UE.stampCategoryProblems(JSON.parse(fs.readFileSync(FILE, "utf8"))), [], "nothing in its categories needs cleaning");
+});
+
+test("nuosoul.mvmap.json: every default type and tier is in its categories once loaded", { skip }, () => {
+  const own = load().stampCategories.types;
+  for (const t of TYPES.defaultStampCategories.types) {
+    const mine = own.find((x) => x.id === t.id);
+    assert.ok(mine, t.id);
+    for (const v of t.tiers || []) assert.ok((mine.tiers || []).some((x) => x.id === v.id), `${t.id}.${v.id}`);
+  }
 });
 
 test("nuosoul.mvmap.json: the export carries typeId on exactly the complete elements", { skip }, () => {

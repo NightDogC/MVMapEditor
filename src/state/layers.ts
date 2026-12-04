@@ -330,11 +330,8 @@ const samePt = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
     deleted, its id with it). The new point gets a new id, or `id` when an existing point is being put back (a room move),
     and the copy's own fields (`notes`, `dir`) when given (a room move, a paste). */
 export function placeStamp(st: Stamp, x: number, y: number, id: string = newPointId(), copy: CopyFields = {}): boolean {
-  let notes = copy.notes;
-  // a stamp from before per-copy notes that had no copies kept its notes: its first copy takes them
-  if (!notes && st.notes) (notes = st.notes), (st.notes = "");
   const p: Pt = { id, x, y };
-  if (notes) p.notes = notes;
+  if (copy.notes) p.notes = copy.notes;
   if (copy.dir) p.dir = copy.dir;
   if (st.points.some((q) => samePt(q, p))) return false;
   for (const o of S.doc.stamps) if (o.points.some((q) => samePt(q, p))) o.points = o.points.filter((q) => !samePt(q, p));

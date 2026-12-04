@@ -29,8 +29,8 @@
 
     /* structure / edge 的元素类型：Inspector 的"类型"下拉框从这里选，策划不能编辑。stamp 的类型不在这里，见下面的 defaultStampCategories。
        元素的名字只用于显示，UE 导入工具只看 typeId。
-         id       - 导出到 JSON 的 typeId，UE 设置里按它配置对应的类。改 id 时写一次性脚本把已有地图文件里的旧 id 全部替换（编辑器不迁移旧 id），否则这些元素会变成"未分类"
-         label    - 下拉框里显示的名字。旧文件里没有 typeId 的元素，名字和它完全一致时自动归为这个类型
+         id       - 导出到 JSON 的 typeId，UE 设置里按它配置对应的类。改 id 的做法见 AGENTS.md
+         label    - 下拉框里显示的名字
          layer    - 适用图层：structure（格子）/ edge（格边）。下拉框只列出当前图层的类型
          importMethod - 导入方式。auto（自动生成）：导入工具按它生成东西（项目类，或像地图联通那样用来算 Volume）；
                     manual（只放占位）：只生成占位标记，由人工摆放
@@ -67,8 +67,8 @@
     ],
 
     /* stamp 分类的默认值，和 UE 的 StampTypes 一一对应：types[id].tiers[tier] ↔ StampTypes[id].Tiers[tier]。
-       stamp 分类存在每个地图文件的 stampCategories 里，由策划编辑；这里的内容只在加载时补给还没有 stampCategories 的文档
-       （新建的地图、五期之前的旧文件），补进去的副本不带 importMethod。已经有分类的文档不受这里的修改影响，importMethod 除外（见下）。
+       stamp 分类存在每个地图文件的 stampCategories 里，由策划编辑。新建的地图拿到这里的一份副本（不带 importMethod）；已有分类的地图
+       打开时补上缺的默认类型和档位（mvmap-ue.js addMissingDefaultEntries），这里别的修改（名字、颜色等）不影响已有地图，importMethod 除外（见下）。
 
        叫法（界面、README、帮助弹窗、UE 侧注释都用这一套）：
          子菜单 Submenu        submenus[]、types[].submenu   UE 不读
@@ -82,7 +82,7 @@
            label - 分段标题
          types    - 类型（列表平铺，id 在整份分类里唯一）：
            id       - 导出到 JSON 的 typeId，UE 设置里按它配置
-           label    - 下拉框里显示的名字。没有 typeId 的旧元素，名字和它完全一致时自动归为这个类型
+           label    - 下拉框里显示的名字
            submenu  - （可选）所在子菜单的 id
            tierLabel - （有 tiers 时必填）档位名，Inspector 档位下拉的标题（"档位 Tier · 强弱"）
            tiers    - （可选）档位 [{ id, label }]，id 存进元素的 tier，在同一个类型里不重复。有档位的类型，元素选了档位才算选完
@@ -91,20 +91,11 @@
            color / emoji - 新建元素（名字还是 "Stamp 1"、还没选过类型）选这个类型时，名字、颜色、emoji 换成这里的值；
                          在子菜单里的类型，名字是"子菜单·类型"（敌人·近战）。之后选档位时，档位也接到名字后面（敌人·近战·精英），策划改过的名字不变
            anchor   - （可选）摆放方式：SnapToGround（贴地）/ FloatInAir（悬空），缺省为 SnapToGround。
-                      新建元素、旧文件里没有 anchor 的元素按它填默认值，之后策划可以在 Inspector 里改
+                      新建元素、没有 anchor 的元素按它填默认值，之后策划可以在 Inspector 里改
            anchorLocked - （可选）true 时 anchor 由类型决定：Inspector 不显示 anchor 下拉，导出时一律写这个类型的 anchor
            directions - （可选）允许的方向，规则同上面 structure / edge 类型的 directions，值写在每个点上（points[].dir）。
                       策划在分类面板里勾选（按 R、L、U、D 的顺序存，第一个是默认值）。和其他字段一样，这里的修改只影响新建的地图
-       默认分类的类型 id、档位 id 用可读的英文，UE 侧按它们配置，分类面板里锁定、不能改。程序要改其中一个 id 时，写一次性脚本把地图文件里的旧值
-       全部替换（编辑器不迁移旧 id，替换前先让策划提交本地改动）。策划在编辑器里新建的先用生成的 id，
-       在面板里可以改成可读的英文。
-       维护规则：UE 侧开始自动生成一个类型（在 StampTypes 里加了它）时，同时给 MVMapEditor 提 PR，把它连同 id 加进这里、
-       importMethod 设成 auto。所有地图打开后它就是 auto，id 也锁定了，不用改任何地图文件；忘了提 PR 时，UE 导入汇总会报一行提醒。
-       这里的类型和档位每张地图都有：地图自己的分类里缺的，打开时补在后面（mvmap-ue.js addMissingDefaultEntries），
-       分类面板里不能删（和 id 一样锁定）。地图里已经用别的名字、未分类画过的元素，由策划在 Inspector 里选上新类型，程序不按名字猜。
-       UE 侧按 typeId 读配置的地方：NSProject/Config/DefaultEditor.ini 的 [/Script/NSProjectEditor.NSMVMapImportSettings]，
-       ClassByTypeId（structure / edge 生成的类）、StampTypes（stamp 按类型、档位生成的东西）、PlaceholderIconByTypeId（占位图标）。
-       manual 类型在 PlaceholderIconByTypeId 里也有图标，所以改 id、删类型之前，不能只看 importMethod。 */
+       默认分类里的类型和档位由程序维护：id 和 UE 一一对应，分类面板里锁定、不能删。接手类型、改 id、UE 侧配置在哪，见 AGENTS.md。 */
     defaultStampCategories: {
       submenus: [
         { id: "Enemy", label: "敌人" },

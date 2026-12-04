@@ -185,42 +185,6 @@ test("fillStampCategories: a document without categories gets a copy of the defa
   assert.deepEqual(UE.fillStampCategories({ stampCategories: { submenus: [], types: [] } }, defaults).stampCategories, { submenus: [], types: [] }, "empty on purpose: not refilled");
 });
 
-// Categories as the editor wrote them before they matched UE: groups with a tier each, a type's own tier object,
-// `group`, `generate`.
-const OLD_SHAPE = () => ({
-  groups: [
-    { id: "Enemy", label: "敌人", tier: { label: "强弱", values: [{ id: "Weak", label: "弱小" }, { id: "Elite", label: "精英" }] } },
-    { id: "Plain", label: "plain" },
-  ],
-  types: [
-    { id: "Box", label: "钱盒", generate: "auto", color: "#000000", emoji: "b", tier: { label: "大小", values: [{ id: "Small", label: "小" }] } },
-    { id: "Melee", label: "近战", group: "Enemy", generate: "auto", color: "#000000", emoji: "m", anchor: "SnapToGround", anchorLocked: true },
-    { id: "Flying", label: "飞行", group: "Enemy", generate: "manual", color: "#000000", emoji: "f" },
-    { id: "Odd", label: "odd", group: "Plain", generate: "manual", color: "#000000", emoji: "o", tier: { label: "x", values: [{ id: "X", label: "x" }] } }, // own tier, in a group without one
-    { id: "Shadowed", label: "shadowed", group: "Enemy", color: "#000000", emoji: "h", tier: { label: "y", values: [] } }, // own tier, but its group's wins
-    { id: "Save", label: "save", generate: "auto", color: "#000000", emoji: "s" },
-  ],
-});
-
-test("loading upgrades old categories: groups become submenus, a group's tier is copied to each of its types, tier objects split, generate goes", () => {
-  const c = UE.fillStampCategories({ stampCategories: OLD_SHAPE() }, CATEGORIES).stampCategories;
-  const enemyTiers = [{ id: "Weak", label: "弱小" }, { id: "Elite", label: "精英" }];
-  assert.deepEqual(c, {
-    submenus: [{ id: "Enemy", label: "敌人" }, { id: "Plain", label: "plain" }],
-    types: [
-      { id: "Box", label: "钱盒", color: "#000000", emoji: "b", tierLabel: "大小", tiers: [{ id: "Small", label: "小" }] },
-      { id: "Melee", label: "近战", submenu: "Enemy", color: "#000000", emoji: "m", anchor: "SnapToGround", anchorLocked: true, tierLabel: "强弱", tiers: enemyTiers },
-      { id: "Flying", label: "飞行", submenu: "Enemy", color: "#000000", emoji: "f", tierLabel: "强弱", tiers: enemyTiers },
-      { id: "Odd", label: "odd", submenu: "Plain", color: "#000000", emoji: "o", tierLabel: "x", tiers: [{ id: "X", label: "x" }] },
-      { id: "Shadowed", label: "shadowed", submenu: "Enemy", color: "#000000", emoji: "h", tierLabel: "强弱", tiers: enemyTiers },
-      { id: "Save", label: "save", color: "#000000", emoji: "s" },
-    ],
-  });
-  assert.notEqual(c.types[1].tiers, c.types[2].tiers, "each type gets its own copy");
-  assert.deepEqual(UE.stampCategoryProblems({ stampCategories: OLD_SHAPE() }), [], "a format upgrade, not a fault of the file: nothing to report");
-  assert.deepEqual(UE.fillStampCategories({ stampCategories: c }, CATEGORIES).stampCategories, c, "the current shape stays as it is");
-});
-
 test("fillStampCategories cleans hand-edited categories: drops entries without an id, repeated ids and broken tiers, fills missing fields", () => {
   const hand = {
     submenus: [{ id: "G" }, { label: "no id" }],
@@ -267,26 +231,10 @@ test("stampCategoryProblems lists what loading changes in hand-edited categories
   ]);
   assert.deepEqual(UE.stampCategoryProblems({ stampCategories: { submenus: "x", types: [] } }), ["submenus: not a list, ignored"]);
   assert.deepEqual(UE.stampCategoryProblems({ stampCategories: [] }), ["stampCategories: not an object, the default categories used"]);
-  assert.deepEqual(UE.stampCategoryProblems({ name: "old file" }), [], "no categories at all: an old file, nothing to report");
+  assert.deepEqual(UE.stampCategoryProblems({ name: "old file" }), [], "no categories at all (a new map): nothing to report");
   assert.deepEqual(UE.stampCategoryProblems({ stampCategories: CATEGORIES }), [], "what the editor writes is clean");
   const exported = UE.buildExportDoc(UE.fillStampCategories({ stamps: [] }, CATEGORIES), [], STRUCTURE_TYPES, DEFAULTS);
   assert.deepEqual(UE.stampCategoryProblems(exported), [], "an exported file (importMethod on its types) loads back without a report");
-});
-
-test("migrateTypeIds: a stamp that picked only a group becomes 未分类 with its name kept, and is never re-guessed from its name", () => {
-  const doc = {
-    stampCategories: CATEGORIES,
-    stamps: [
-      { id: "a", name: "阴甲刀卫", typeGroup: "Bat", tier: "Weak", points: [] }, // exported group-only: no typeId field
-      { id: "b", name: "Box", typeGroup: "Bat", points: [] }, // its name is a type's label
-      { id: "c", name: "c", typeId: null, typeGroup: "Bat", tier: "Strong", points: [] }, // as the editor kept it
-      { id: "d", name: "d", typeId: "BatA", tier: "Weak", typeGroup: "Bat", points: [] }, // a stray group next to a type
-    ],
-  };
-  const out = UE.migrateTypeIds(doc, STRUCTURE_TYPES);
-  assert.deepEqual(out.stamps.map((s) => [s.name, s.typeId, s.tier, "typeGroup" in s]), [
-    ["阴甲刀卫", null, undefined, false], ["Box", null, undefined, false], ["c", null, undefined, false], ["d", "BatA", "Weak", false],
-  ]);
 });
 
 test("export: complete stamps get typeId and tier; incomplete ones pendingTypeId; every type its importMethod; loading the file back restores it", () => {
@@ -302,7 +250,7 @@ test("export: complete stamps get typeId and tier; incomplete ones pendingTypeId
     ],
   };
   const out = UE.buildExportDoc(doc, [], STRUCTURE_TYPES, DEFAULTS);
-  const fields = (s) => Object.fromEntries(["typeId", "pendingTypeId", "tier", "typeGroup"].filter((k) => k in s).map((k) => [k, s[k]]));
+  const fields = (s) => Object.fromEntries(["typeId", "pendingTypeId", "tier"].filter((k) => k in s).map((k) => [k, s[k]]));
   assert.deepEqual(out.stamps.map(fields), [{ typeId: "Box", tier: "L" }, { pendingTypeId: "Box" }, { pendingTypeId: "BatA" }, {}, { typeId: "Save" }, {}]);
   assert.deepEqual(out.stampCategories.types.map((t) => `${t.id}:${t.importMethod}`), [
     "Save:auto", "Box:auto", "BatA:auto", "Mech:manual", "BatB:manual", "Coin:manual", "BatC:manual", "Lost:manual",
@@ -321,34 +269,20 @@ test("export: complete stamps get typeId and tier; incomplete ones pendingTypeId
   assert.deepEqual(again.stampCategories, out.stampCategories);
 });
 
-test("migrateTypeData runs categories -> types -> anchors; an old id stays 未分类; a pendingTypeId never overrides a typeId", () => {
+test("migrateTypeData runs categories -> pending types -> anchors; a stamp named like a type or holding an old id stays 未分类", () => {
   const out = UE.migrateTypeData({
     stamps: [
       { id: "a", name: "A", anchor: "SnapToGround", points: [] },
       { id: "c", name: "c", typeId: "OldBatWeak", anchor: "SnapToGround", points: [] },
       { id: "b", name: "b", typeId: "Save", pendingTypeId: "Box", points: [] },
+      { id: "d", name: "d", pendingTypeId: "BatA", anchor: "SnapToGround", points: [] },
     ],
   }, VOCABULARY);
   assert.deepEqual(out.stampCategories, CATEGORIES);
-  assert.deepEqual([out.stamps[0].typeId, out.stamps[0].anchor], ["BatA", "FloatInAir"], "anchor from the locked type its label gives it");
+  assert.deepEqual([out.stamps[0].typeId, out.stamps[0].anchor], [undefined, "SnapToGround"], "never typed by its name (A is BatA's label)");
   assert.deepEqual([out.stamps[1].typeId, out.stamps[1].anchor], ["OldBatWeak", "SnapToGround"], "old ids are not migrated");
-  assert.deepEqual([out.stamps[2].typeId, "pendingTypeId" in out.stamps[2]], ["Save", false]);
-});
-
-test("migrateTypeData on a document with old categories: tiers picked from a group's tier stay on every type", () => {
-  const out = UE.migrateTypeData({
-    stampCategories: OLD_SHAPE(),
-    stamps: [
-      { id: "a", name: "a", typeId: "Melee", tier: "Elite", points: [] },
-      { id: "b", name: "b", typeId: "Flying", tier: "Weak", points: [] },
-      { id: "c", name: "c", typeId: "Box", tier: "Small", points: [] },
-      { id: "d", name: "d", typeId: null, typeGroup: "Enemy", tier: "Elite", points: [] },
-    ],
-  }, VOCABULARY);
-  const v = UE.vocabOf(out, STRUCTURE_TYPES);
-  assert.deepEqual(out.stamps.map((s) => [s.typeId, s.tier, UE.elementStatusOf(s, "stamp", v)]), [
-    ["Melee", "Elite", "complete"], ["Flying", "Weak", "complete"], ["Box", "Small", "complete"], [null, undefined, "unclassified"],
-  ]);
+  assert.deepEqual([out.stamps[2].typeId, "pendingTypeId" in out.stamps[2]], ["Save", false], "a pendingTypeId never overrides a typeId");
+  assert.deepEqual([out.stamps[3].typeId, out.stamps[3].anchor], ["BatA", "FloatInAir"], "a restored type gives its locked anchor");
 });
 
 // A default type and tiers added after designers' maps already had their own categories.
@@ -381,13 +315,10 @@ test("migrateTypeData gives a default type back the default tiers the document's
   assert.deepEqual([coin.tierLabel, coin.tiers.map((v) => v.id)], ["Size", ["S", "L", "Weak"]], "tiers removed altogether come back with the default tier label");
 });
 
-test("migrateTypeData classifies an untyped stamp by the label of a default type it added, and by nothing else", () => {
+test("migrateTypeData never types a stamp by the label of a default type it added", () => {
   const out = UE.migrateTypeData({
     stampCategories: OWN_CATEGORIES(),
-    stamps: [
-      { id: "a", name: "old hook", anchor: "SnapToGround", points: [] },
-      { id: "b", name: "Hook point", anchor: "SnapToGround", points: [] },
-    ],
+    stamps: [{ id: "b", name: "Hook point", anchor: "SnapToGround", points: [] }],
   }, WITH_HOOK);
-  assert.deepEqual(out.stamps.map((s) => [s.typeId, s.anchor]), [[undefined, "SnapToGround"], ["Hook", "FloatInAir"]]);
+  assert.deepEqual(out.stamps.map((s) => [s.typeId, s.anchor]), [[undefined, "SnapToGround"]]);
 });

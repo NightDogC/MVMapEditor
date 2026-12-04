@@ -29,7 +29,6 @@ test("every structure / edge type has a unique id, a known layer and import meth
     assert.ok(isLabel(t.label), t.id);
     assert.ok(["structure", "edge"].includes(t.layer), `${t.id}: stamp types belong in defaultStampCategories`);
     assert.ok(["auto", "manual"].includes(t.importMethod), t.id);
-    assert.equal(t.generate, undefined, `${t.id}: generate is now importMethod`);
     assert.match(t.color, /^#[0-9a-f]{6}$/i, t.id);
     assert.ok(typeof t.emoji === "string" && t.emoji !== "", t.id);
     assert.equal(t.anchor, undefined, t.id);
@@ -37,7 +36,7 @@ test("every structure / edge type has a unique id, a known layer and import meth
   }
 });
 
-test("labels are unique within a layer, so a name can only ever match one type", () => {
+test("labels are unique within a layer, so the Type dropdown never shows two alike", () => {
   for (const layer of ["structure", "edge"]) {
     const labels = TYPES.types.filter((t) => t.layer === layer).map((t) => t.label);
     assert.equal(new Set(labels).size, labels.length, layer);
@@ -150,21 +149,6 @@ test("export writes the locked anchor of an enemy type, whatever the element sto
   };
   const out = UE.buildExportDoc(doc, TYPES.regions, TYPES.types, CATS);
   assert.deepEqual(out.stamps.map((s) => s.anchor), ["FloatInAir", "SnapToGround", "FloatInAir", "SnapToGround"]);
-});
-
-test("an untyped edge named 地图联通 (as in maps drawn before the type existed) migrates to MapConnection; other layers don't", () => {
-  const doc = {
-    structures: [{ id: "s1", name: "地图联通", rects: [] }],
-    edgeStructs: [
-      { id: "e1", name: "地图联通", segs: [] },
-      { id: "e2", name: "地图联通", typeId: null, segs: [] },
-    ],
-  };
-  const out = UE.migrateTypeIds(doc, TYPES.types);
-  assert.equal(out.edgeStructs[0].typeId, "MapConnection");
-  assert.equal(out.edgeStructs[1].typeId, null, "picked 未分类 by hand: kept");
-  assert.equal(out.structures[0].typeId, undefined);
-  assert.equal(UE.manualMarkOf(out.edgeStructs[0], "edge", V), null);
 });
 
 test("band edge types: only edge types have `band`, with a positive default thickness; 刺边 is one, 暗箭机关 isn't", () => {
