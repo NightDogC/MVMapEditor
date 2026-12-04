@@ -273,7 +273,7 @@ Mouse: scroll to zoom, middle-drag to pan.
 
 ### Conventions
 
-**Version 2** (MVMap 2.0). Files from 1.x (`version: 1`, structures / stamps as `cells`, edge structures as `edges`) load fine and are converted on the way in: structure cells become rectangles, runs of edges on one grid line become segments, stamp cells become points. 2.0 always saves and exports version 2, which the 1.x editor can't read.
+**Version 2** (MVMap 2.0). The editor reads and writes version 2 only; 1.x files (`cells` / `edges`) are not converted any more. The 1.x editor can't read version 2.
 
 **Cells** are `"x,y"` strings in world grid coordinates, used by rooms (and doors' edges). Both axes are unbounded and may go negative.
 
@@ -288,7 +288,7 @@ Mouse: scroll to zoom, middle-drag to pan.
 
 **Structure cuts** (`cuts`, optional) are negative space: a list of simple polygons, each a list of `{ x, y }` vertices (closed implicitly, the first vertex isn't repeated), taken out of the structure's rects — the structure's solid area is its rects minus its cuts. A cut only affects its own structure. Every cut has at least one slanted side (the grid-aligned part of a polygon is taken out of the rects directly) and still covers some of the rects, but it may reach past them and may overlap or border the structure's other cuts. Vertices run clockwise on screen (positive signed area with y pointing down). Corners drawn by hand lie on the 1/96 lattice; a corner made where a cut was clipped against a rect side (by painting over it, or by moving, copying or carrying a piece) lies on that side, and its other coordinate can be any 4-decimal value. Structures without cuts have no `cuts` field. Connected pieces are still worked out from the rects alone.
 
-**Stamp points**, **keys** and **notes** are `{ x, y }`, the top-left corner of the one-cell box they occupy; the centre is `(x + 0.5, y + 0.5)`. No two stamps share exactly the same point. Stamp points also carry an `id`, unique in the map and in the same format as element ids: a point gets a new one when it is placed, and keeps it while it is dragged or carried along by a moved room. Placing a point on another stamp's point deletes that point, id included; the new point has a new id. Points without an id (files saved before point ids) get one when the map is loaded. A point may carry `notes`, the designer's notes for that copy alone (absent when empty); the stamp's own `notes` stay `""`. A file from before per-copy notes has the stamp's notes copied to each of its points (that have none) when loaded, and the stamp's field emptied; a stamp with no points keeps them until its first point is placed, which takes them.
+**Stamp points**, **keys** and **notes** are `{ x, y }`, the top-left corner of the one-cell box they occupy; the centre is `(x + 0.5, y + 0.5)`. No two stamps share exactly the same point. Stamp points also carry an `id`, unique in the map and in the same format as element ids: a point gets a new one when it is placed, and keeps it while it is dragged or carried along by a moved room. Placing a point on another stamp's point deletes that point, id included; the new point has a new id. A point without a usable id (missing, or repeated in a hand-edited file) gets a new one when the map is loaded. A point may carry `notes`, the designer's notes for that copy alone (absent when empty); the stamp's own `notes` stay `""`.
 
 **Pencil strokes** are free polylines in world pixels (one grid cell = 32 px, same origin as the grid), stored flat as `[x0, y0, x1, y1, …]`; `size` is the stroke width in world pixels, so drawings scale with the map. A one-point stroke is a dot.
 
@@ -306,14 +306,13 @@ Mouse: scroll to zoom, middle-drag to pan.
 - The UE importer doesn't read `mvmap-types.js`: export writes `elementTypes`, the structure / edge types that declare directions (`{ id, layer, directions }`), and drops any dir a type doesn't allow. Stamp types carry theirs in the exported `stampCategories`.
 - The rules are in `mvmap-ue.js` (「directions」); the UE importer applies the same ones, and both test the shared cases in `test/direction-cases.json`. Change them on both sides together, and update the cases with them.
 
-**Grey-box data** (`detail`) from older files is dropped on load: 2.0 has no grey-box editor, since rooms are now laid out directly on the map.
 
 **UE import fields** feed the NSProject whitebox importer, which builds sub-level names and FacilityID tags from them (`XianZuCi_Room_B01_LD`).
 `area.region` is an `ENSRegionList` enum name picked from `mvmap-types.js`; it is set from any room's inspector and applies to the whole area.
 `area.letter` is that region's letter, written on export only. `room.number` is a positive integer, unique within its area; the room's code is the letter plus the number padded to two digits (`B01`).
-Export always writes all three, with `null` when unset; older files without them load fine. Duplicate numbers in an area, or unknown regions, are reported when a map is imported or opened from the library, and again on export.
-`typeId` on structures and edge structures is a type id from `mvmap-types.js`, picked in the inspector's Type dropdown (only that layer's types are offered); the element's name is display only. An element with no `typeId` field gets one when a map is loaded, if its name is exactly a type's label for that layer; otherwise it is listed in red as 未分类. `typeId: null` (elements created in the editor, or 未分类 picked by hand) is never re-guessed from the name. When the program renames a type or tier id, it rewrites the map files with a one-off script; the editor doesn't migrate old ids, and an element still holding one is 未分类. Old names are not: an untyped element named with a type's former label stays 未分类 until someone picks its type. Picking a type for a new element that still has its default name (`Structure 1`, `Platform 1`, `Stamp 1`) also gives it the type's label, colour and (stamps) emoji. Export writes `typeId` only when it is a type of the element's layer, and leaves the field out otherwise.
-**Stamp categories** (`stampCategories`) are stored in each map, so every map has its own: a map without them (new maps, files from before them) gets a copy of `defaultStampCategories` from `mvmap-types.js` when it is loaded, and a map that has them keeps them, with every type and tier of `defaultStampCategories` it lacks appended on load (a type added to the defaults later, like `HangPoint` 悬挂点): the defaults mirror the UE importer's `StampTypes`, which the program owns. The category panel doesn't let designers delete a default type or tier, as it doesn't let them change its id. Stamps drawn before a type existed (e.g. the untyped 悬挂钩锁) get it when someone picks it in the inspector; the editor doesn't guess from names. They have the shape of the UE importer's settings, `types[id].tiers[tier]` ↔ `StampTypes[id].Tiers[tier]`:
+Export always writes all three, with `null` when unset; a file without them loads with them unset. Duplicate numbers in an area, or unknown regions, are reported when a map is imported or opened from the library, and again on export.
+`typeId` on structures and edge structures is a type id from `mvmap-types.js`, picked in the inspector's Type dropdown (only that layer's types are offered); the element's name is display only. An element without a `typeId` (or `typeId: null`) is listed in red as 未分类 until someone picks its type; the editor never guesses a type from the name. When the program renames a type or tier id, it rewrites the map files with a one-off script; the editor doesn't migrate old ids, and an element still holding one is 未分类. Picking a type for a new element that still has its default name (`Structure 1`, `Platform 1`, `Stamp 1`) also gives it the type's label, colour and (stamps) emoji. Export writes `typeId` only when it is a type of the element's layer, and leaves the field out otherwise.
+**Stamp categories** (`stampCategories`) are stored in each map, so every map has its own: a map without them (a new map) gets a copy of `defaultStampCategories` from `mvmap-types.js` when it is loaded, and a map that has them keeps them, with every type and tier of `defaultStampCategories` it lacks appended on load (a type added to the defaults later, like `HangPoint` 悬挂点): the defaults mirror the UE importer's `StampTypes`, which the program owns. The category panel doesn't let designers delete a default type or tier, as it doesn't let them change its id. Stamps drawn before a type existed (e.g. the untyped 悬挂钩锁) get it when someone picks it in the inspector; the editor doesn't guess from names. They have the shape of the UE importer's settings, `types[id].tiers[tier]` ↔ `StampTypes[id].Tiers[tier]`:
 - `types` is a flat list; a type's `id` is the stamp's `typeId` and unique across the categories. A type may have tiers: `tierLabel` (强弱, 大小: only the title of the inspector's tier dropdown) and `tiers`, a list of `{ id, label }` whose ids are unique within the type. Each type has its own: 近战, 远程 and 飞行 each list 弱小 / 中等 / 精英.
 - `submenus` (`{ id, label }`) only arrange the inspector's Type dropdown; a type points at one with `submenu`. The UE importer doesn't read them.
 - A stamp stores its type's id in `typeId` and one of the type's tier ids in `tier`. It is **complete** once it has its type and, if the type has tiers, one of them; with a type that has tiers but none picked it is **未选完** and listed in red with what is missing (`近战（未选强弱）`); without a type it is 未分类. An id that isn't in the map's categories (a hand-edited file) counts as not picked.
@@ -321,7 +320,6 @@ Export always writes all three, with `null` when unset; older files without them
 - **Import method** (`importMethod`: `auto` / `manual`) is not stored in the map: it is a fact of the UE side, mirrored in `defaultStampCategories` in `mvmap-types.js`. A type listed there takes the value there, any other type is `manual`, whatever the file says. Export writes it on every type of `stampCategories.types` for the UE importer's summary; loading drops it. Structure and edge types carry their own `importMethod` in `mvmap-types.js` `types`.
 - Export writes `typeId` on complete stamps only, and `tier` whenever it is one of its type's tiers. An incomplete stamp keeps its type as `pendingTypeId`, which the UE importer doesn't read and which loading the file turns back into `typeId`.
 - Importing a file whose categories were edited by hand repairs them (entries without an id or with a repeated id are dropped, as are broken tiers and a tier label without tiers; tiers without a tier label are called 档位; missing names and fields get defaults) and lists every change in a message.
-- Maps saved before the categories matched UE (`groups` with a `tier` each, a type's `tier: { label, values }`, `group`, `generate`) are upgraded on load, without a message: each group becomes a submenu and its tier is copied to every type in it, a type's own tier becomes `tierLabel` + `tiers` (unless its group had a tier: that one wins, as it did before), `group` becomes `submenu`, and `generate` is dropped. A stamp that had only a group picked (`typeGroup`) opens 未分类, its name kept.
 
 Designers edit the categories in the **Stamp 分类…** panel (see Features). When the UE side starts generating a stamp type (adds it to `StampTypes`), the same change adds it to `defaultStampCategories` with its id and `importMethod: "auto"`, in a pull request to this repo: every map then shows it as auto and its id is locked, without editing any map.
 `anchor` on stamps says how UE places the object: `SnapToGround` (on the ground found below the marker box) or `FloatInAir` (at the bottom of the box). It is picked in the inspector's Anchor dropdown; a new stamp, or one loaded without an `anchor`, gets its type's default (the type's `anchor` in the stamp categories, else `SnapToGround`). Types with `anchorLocked` (the enemies: ground or flying) fix it: the dropdown is hidden and export always writes the type's anchor. Export writes `anchor` on every stamp.
@@ -335,9 +333,8 @@ Designers edit the categories in the **Stamp 分类…** panel (see Features). W
 | IndexedDB | database `mvmap2`, object store `maps`, keyed on `id` |
 | localStorage fallback | `mvmap2:docs` — all documents, keyed by id |
 | localStorage | `mvmap2:last` — id of the last-opened map, restored on load |
-| localStorage | `mvmap2:v1-imported` — set once the 1.x library has been copied over |
 
-2.0 keeps its library apart from 1.x (database `mvmap`, `mvmap:docs`, `mvmap:last`), so that a 1.x editor on the same site can never load a version-2 map and save it back without its geometry. The first time 2.0 starts in a browser it copies every 1.x map into its own library, converted to version 2; the 1.x library is left untouched. The per-browser preferences below are shared by both.
+2.0 keeps its library apart from 1.x (database `mvmap`, `mvmap:docs`, `mvmap:last`), so that a 1.x editor on the same site can never load a version-2 map and save it back without its geometry. 2.0 doesn't read the 1.x library. The per-browser preferences below are shared by both.
 | localStorage | `mvmap:rclick` — right-click behaviour, `remove` or `pan` |
 | localStorage | `mvmap:pencil` — pencil colour, brush size and eraser size |
 | localStorage | `mvmap:stampzoom` — zoom percentage above which stamp names show (default `60`) |
@@ -348,14 +345,17 @@ Designers edit the categories in the **Stamp 分类…** panel (see Features). W
 
 ## Repo
 
+Rules for changing the code (who owns type ids, no load-time migrations, what review checks) are in `AGENTS.md`.
+
 ```
+AGENTS.md           rules for people and coding agents changing this repo (CLAUDE.md points to it)
 index.html          page shell; loads the two scripts below, then src/main.ts
 mvmap-types.js      vocabulary shared with the UE importer (regions, structure / edge types, default stamp categories);
                     edit this, not the app
 mvmap-ue.js         pure helpers for the UE import fields (validation, room code, element types, stamp category edits,
                     directions, export shape)
 src/
-  model/            document types, newDoc, migrate (incl. 1.x -> 2.0), colours and emoji
+  model/            document types, newDoc, migrate (normalises a loaded map), colours and emoji
   geom/             tick lattice and snap steps, rect regions (union / subtract / canonical form / pieces / outline),
                     segments (merge / cut / pieces), polygons for structure cuts (clipping against rects, area),
                     band edges (which side a band grows into, corner joins)
@@ -365,7 +365,7 @@ src/
   ui/               panels, inspector, stamp category panel, snap bar, pencil bar, band edge thickness bar, modals
   io/               JSON import / export, PNG export
   styles/           app.css
-test/               node --test: vocabulary, UE helpers, geometry, 1.x migration, stamp point ids, stamp categories and
+test/               node --test: vocabulary, UE helpers, geometry, loading, stamp point ids, stamp categories and
                     their edits, band edges (band-edge-cases.json: the cases shared with the UE importer), directions
                     (direction-cases.json, shared with the UE importer too);
                     with-vocabulary.mts gives node the browser globals of mvmap-types.js / mvmap-ue.js

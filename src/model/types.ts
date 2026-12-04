@@ -122,7 +122,7 @@ export interface EdgeStruct extends Element {
 export type StampAnchor = "SnapToGround" | "FloatInAir";
 
 /** Emoji markers; each point is the top-left of a 1×1 box. Notes are written per copy (Pt.notes); the stamp's own
-    `notes` stay "" (a file from before per-copy notes has them handed to every copy on load). */
+    `notes` stay "". */
 export interface Stamp extends Element {
   emoji: string;
   points: Pt[];

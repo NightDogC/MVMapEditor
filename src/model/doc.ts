@@ -4,7 +4,7 @@ import { TICKS, toT, fromT, quantize } from "../geom/lattice.ts";
 import { normalize, type TRect } from "../geom/region.ts";
 import { orient, cleanPoly, overlapsRegion, type TPoly } from "../geom/poly.ts";
 import { normalizeSegs, seg, type TSeg } from "../geom/segs.ts";
-import { uid, unck } from "../util.ts";
+import { uid } from "../util.ts";
 
 export const DOC_VERSION = 2;
 
@@ -69,25 +69,6 @@ export const setEdgeT = (es: EdgeStruct, ss: TSeg[]): void => void (es.segs = no
 const fin = (...vs: unknown[]) => vs.every((v) => typeof v === "number" && Number.isFinite(v));
 const asObj = (v: unknown): Record<string, any> => (v && typeof v === "object" ? (v as Record<string, any>) : {});
 
-/** 1.x structure cells ("x,y") -> canonical rects. */
-export function cellsToRects(cells: string[]): Rect[] {
-  const rs: TRect[] = cells.map(unck).filter(([x, y]) => fin(x, y)).map(([x, y]) => ({ x: x * TICKS, y: y * TICKS, w: TICKS, h: TICKS }));
-  return normalize(rs).map(rectFromT);
-}
-/** 1.x edge keys ("h:x,y" / "v:x,y") -> merged segments. */
-export function edgesToSegs(edges: string[]): Seg[] {
-  const ss: TSeg[] = [];
-  for (const k of edges) {
-    if (typeof k !== "string" || k[1] !== ":") continue;
-    const [x, y] = unck(k.slice(2));
-    if (!fin(x, y)) continue;
-    const X = x * TICKS, Y = y * TICKS;
-    if (k[0] === "h") ss.push({ x1: X, y1: Y, x2: X + TICKS, y2: Y });
-    else if (k[0] === "v") ss.push({ x1: X, y1: Y, x2: X, y2: Y + TICKS });
-  }
-  return normalizeSegs(ss).map(segFromT);
-}
-
 function cleanRects(v: unknown): Rect[] {
   const rs = (Array.isArray(v) ? v : []).map(asObj).filter((r) => fin(r.x, r.y, r.w, r.h) && r.w > 0 && r.h > 0);
   return normalize(rs.map((r) => rectToT(r as Rect))).map(rectFromT);
@@ -110,8 +91,8 @@ function cleanCuts(s: Structure): void {
 /** A stamp point's id as stored: kept when it is a non-empty string not used by an earlier point of the document. */
 const usablePointId = (id: unknown, used: Set<string>): id is string => typeof id === "string" && id !== "" && !used.has(id);
 
-/** Stamp points on the lattice, one per position. Points with no usable id (files from before point ids, or a
-    duplicated id) get a new one; `usedIds` holds the ids of the whole document, so ids stay unique across stamps. */
+/** Stamp points on the lattice, one per position. Points with no usable id (missing, or a duplicated id) get a new
+    one; `usedIds` holds the ids of the whole document, so ids stay unique across stamps. */
 function cleanPoints(v: unknown, usedIds: Set<string>): Pt[] {
   const seen = new Set<string>();
   const out: Pt[] = [];
@@ -140,7 +121,6 @@ export const newPointId = (): string => uid("pt");
 export function hasStampPointWithoutId(input: unknown): boolean {
   const used = new Set<string>();
   for (const s of (Array.isArray(asObj(input).stamps) ? asObj(input).stamps : []).map(asObj)) {
-    if (!Array.isArray(s.points) && Array.isArray(s.cells) && s.cells.length) return true; // 1.x stamp cells
     for (const p of (Array.isArray(s.points) ? s.points : []).map(asObj)) {
       if (!usablePointId(p.id, used)) return true;
       used.add(p.id);
@@ -149,10 +129,10 @@ export function hasStampPointWithoutId(input: unknown): boolean {
   return false;
 }
 
-/** Normalise anything loaded from disk/db so missing fields can't crash the editor, converting 1.x grid-cell
-    structures / edge structures / stamps to version-2 geometry on the way, and giving stamp points without an id one. `migrateTypes` is
-    UE.migrateTypeData bound to the vocabulary: stamp categories, old type ids, stamp anchors (left out by tests that
-    don't load it). */
+/** Normalise anything loaded from disk/db so missing or malformed fields can't crash the editor, and give stamp points
+    without an id one. Reads version-2 documents only: no older format is converted. `migrateTypes` is
+    UE.migrateTypeData bound to the vocabulary: stamp categories, pending stamp types, stamp anchors (left out by tests
+    that don't load it). */
 export function migrate(input: unknown, migrateTypes?: (d: MapDoc) => MapDoc): MapDoc {
   const base = newDoc();
   const d = Object.assign({}, base, asObj(input)) as MapDoc & Record<string, any>;
@@ -162,7 +142,6 @@ export function migrate(input: unknown, migrateTypes?: (d: MapDoc) => MapDoc): M
   d.locks = Array.isArray(d.locks) ? d.locks : [];
   d.keys = (Array.isArray(d.keys) ? d.keys : []).filter((k) => k && fin(k.x, k.y));
   d.keys.forEach((k) => ((k.x = quantize(k.x)), (k.y = quantize(k.y))));
-  delete (d as Record<string, unknown>).detail; // 1.x grey-box data; the grey-box editor is gone
   d.rooms.forEach((r) => {
     r.cells = Array.isArray(r.cells) ? r.cells : [];
     if (!d.areas.some((a) => a.id === r.areaId)) r.areaId = d.areas[0].id;
@@ -170,32 +149,21 @@ export function migrate(input: unknown, migrateTypes?: (d: MapDoc) => MapDoc): M
   d.locks.forEach((l) => (l.keyIds = Array.isArray(l.keyIds) ? l.keyIds : []));
 
   d.structures = Array.isArray(d.structures) ? d.structures : [];
-  d.structures.forEach((s: Structure & { cells?: string[] }) => {
-    s.rects = Array.isArray(s.rects) ? cleanRects(s.rects) : cellsToRects(Array.isArray(s.cells) ? s.cells : []);
-    delete s.cells;
+  d.structures.forEach((s: Structure) => {
+    s.rects = cleanRects(s.rects);
     cleanCuts(s);
     if (typeof s.notes !== "string") s.notes = "";
   });
   d.edgeStructs = Array.isArray(d.edgeStructs) ? d.edgeStructs : [];
-  d.edgeStructs.forEach((s: EdgeStruct & { edges?: string[] }) => {
-    s.segs = Array.isArray(s.segs) ? cleanSegs(s.segs) : edgesToSegs(Array.isArray(s.edges) ? s.edges : []);
-    delete s.edges;
+  d.edgeStructs.forEach((s: EdgeStruct) => {
+    s.segs = cleanSegs(s.segs);
     if (typeof s.notes !== "string") s.notes = "";
   });
   d.stamps = Array.isArray(d.stamps) ? d.stamps : [];
   const pointIds = new Set<string>();
-  d.stamps.forEach((s: Stamp & { cells?: string[] }) => {
-    s.points = Array.isArray(s.points)
-      ? cleanPoints(s.points, pointIds)
-      : cleanPoints((Array.isArray(s.cells) ? s.cells : []).map(unck).map(([x, y]) => ({ x, y })), pointIds);
-    delete s.cells;
+  d.stamps.forEach((s: Stamp) => {
+    s.points = cleanPoints(s.points, pointIds);
     if (typeof s.notes !== "string") s.notes = "";
-    // notes used to be one per stamp; they are per copy now: every copy without its own gets the old ones (a stamp
-    // with no copies keeps them, having nowhere to put them)
-    if (s.notes && s.points.length) {
-      for (const p of s.points) if (!p.notes) p.notes = s.notes;
-      s.notes = "";
-    }
     s.emoji = pickEmoji(String(s.emoji || "")) || STAMP_EMOJI[0];
   });
 

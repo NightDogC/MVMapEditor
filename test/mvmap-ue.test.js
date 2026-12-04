@@ -155,61 +155,40 @@ test("elementTypeOf is null for a missing typeId, an id not in the vocabulary, o
 function typedDoc() {
   return {
     structures: [
-      { id: "s1", name: "Wall label", cells: [] },
-      { id: "s2", name: "Some wall", cells: [] },
-      { id: "s3", name: "Ledge label", cells: [] },
+      { id: "s1", name: "Wall label", rects: [] },
+      { id: "s2", name: "Some wall", rects: [] },
+      { id: "s3", name: "Ledge label", rects: [] },
     ],
-    edgeStructs: [{ id: "e1", name: "Ledge label", edges: [] }],
+    edgeStructs: [{ id: "e1", name: "Ledge label", segs: [] }],
     stamps: [
-      { id: "p1", name: "Save label", cells: [] },
-      { id: "p2", name: " Save label", cells: [] },
+      { id: "p1", name: "Save label", points: [] },
+      { id: "p2", name: " Save label", points: [] },
     ],
     stampCategories: SAVE_CATEGORIES,
   };
 }
 
-test("migrateTypeIds classifies an element whose name exactly matches a type label of its own layer", () => {
-  const out = UE.migrateTypeIds(typedDoc(), TYPES);
-  assert.equal(out.structures[0].typeId, "Wall");
-  assert.equal(out.edgeStructs[0].typeId, "Ledge");
-  assert.equal(out.stamps[0].typeId, "Save");
+test("loading never types an element by its name: without a typeId it is 未分类, even named exactly like a type", () => {
+  const out = UE.migrateTypeData(typedDoc(), { types: TYPES, defaultStampCategories: SAVE_CATEGORIES });
+  const v = UE.vocabOf(out, TYPES, SAVE_CATEGORIES);
+  assert.equal(UE.elementTypeOf(out.structures[0], "structure", v), null);
+  assert.equal(UE.elementTypeOf(out.edgeStructs[0], "edge", v), null);
+  assert.equal(UE.elementTypeOf(out.stamps[0], "stamp", v), null);
 });
 
-test("migrateTypeIds leaves an element unclassified when the name only nearly matches or matches another layer's type", () => {
-  const out = UE.migrateTypeIds(typedDoc(), TYPES);
-  assert.equal("typeId" in out.structures[1], false);
-  assert.equal("typeId" in out.structures[2], false); // "Ledge label" is an edge type, not a structure type
-  assert.equal("typeId" in out.stamps[1], false); // leading space
-});
-
-test("migrateTypeIds keeps an element's existing typeId, even one the vocabulary no longer knows", () => {
-  const d = typedDoc();
-  d.structures[0].typeId = "Door";
-  d.structures[1].typeId = "Gone";
-  const out = UE.migrateTypeIds(d, TYPES);
-  assert.equal(out.structures[0].typeId, "Door");
-  assert.equal(out.structures[1].typeId, "Gone");
-});
-
-test("migrateTypeIds leaves the input untouched and copes with documents that lack element lists", () => {
-  const d = typedDoc();
+test("restorePendingTypeIds gives an incomplete exported stamp its type back; it never overrides a typeId and leaves the input alone", () => {
+  const d = {
+    stamps: [
+      { id: "a", name: "x", pendingTypeId: "Save", points: [] },
+      { id: "b", name: "y", typeId: "Other", pendingTypeId: "Save", points: [] },
+      { id: "c", name: "z", typeId: null, points: [] },
+    ],
+  };
   const before = JSON.parse(JSON.stringify(d));
-  UE.migrateTypeIds(d, TYPES);
+  const out = UE.restorePendingTypeIds(d);
+  assert.deepEqual(out.stamps.map((s) => [s.typeId, "pendingTypeId" in s]), [["Save", false], ["Other", false], [null, false]]);
   assert.deepEqual(d, before);
-  assert.deepEqual(UE.migrateTypeIds({ name: "Empty" }, TYPES), { name: "Empty" });
-});
-
-const RENAMED_TYPES = [
-  { id: "Landscape", label: "Landscape label", layer: "structure", importMethod: "auto", color: "#111111", emoji: "W" },
-  { id: "Ledge", label: "Ledge label", layer: "edge", importMethod: "auto", color: "#333333", emoji: "L" },
-];
-
-test("migrateTypeIds classifies an untyped element by a type's current label only, not by a former one", () => {
-  const d = { structures: [{ id: "s1", name: "Wall label", cells: [] }, { id: "s2", name: "Landscape label", cells: [] }] };
-  const out = UE.migrateTypeIds(d, RENAMED_TYPES);
-  assert.equal(out.structures[0].typeId, undefined);
-  assert.equal(out.structures[1].typeId, "Landscape");
-  assert.equal(out.structures[0].name, "Wall label"); // the name is display only and is kept
+  assert.deepEqual(UE.restorePendingTypeIds({ name: "Empty" }), { name: "Empty" });
 });
 
 test("buildExportDoc writes typeId only when it is a type of the element's own layer", () => {
@@ -227,14 +206,6 @@ test("buildExportDoc writes typeId only when it is a type of the element's own l
   assert.equal("typeId" in out.stamps[0], false);
   assert.equal("typeId" in out.stamps[1], false);
   assert.equal(d.structures[1].typeId, "Gone"); // the editor document keeps it
-});
-
-test("migrateTypeIds leaves typeId: null alone — the user picked 'unclassified' on purpose", () => {
-  const d = typedDoc();
-  d.structures[0].typeId = null;
-  const out = UE.migrateTypeIds(d, TYPES);
-  assert.equal(out.structures[0].typeId, null);
-  assert.equal(UE.elementTypeOf(out.structures[0], "structure", V), null);
 });
 
 test("defaultElementName numbers new elements per layer", () => {

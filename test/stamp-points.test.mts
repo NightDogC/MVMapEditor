@@ -123,12 +123,3 @@ test("each copy keeps its own direction when dragged or carried by a room; a cop
   assert.equal(carried.dir, "L");
   assert.equal(moveStampPoint(a, carried, 5, 5)!.dir, "L");
 });
-
-test("a stamp from before per-copy notes that had no copies hands its notes to its first copy", () => {
-  const { a } = setup();
-  a.notes = "old";
-  placeStamp(a, 1, 1);
-  placeStamp(a, 2, 1);
-  assert.equal(a.notes, "");
-  assert.deepEqual(a.points.map((p) => p.notes), ["old", undefined]);
-});

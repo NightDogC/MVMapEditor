@@ -152,8 +152,7 @@ const HELP = `
   <h3>Storage</h3>
   <p>Maps autosave to your browser (IndexedDB, or localStorage when that isn't available). Use
      <b>Export</b> for a portable <code>.json</code> file and <b>PNG</b> for an image of the whole map.
-     <b>Import</b> opens a file as a new map; <b>Undo</b> right after takes you back to the map you had open.
-     Maps from MVMap 1.x open as they are and are converted to the 2.0 format.</p>
+     <b>Import</b> opens a file as a new map; <b>Undo</b> right after takes you back to the map you had open.</p>
   <h3>Tool shortcuts</h3>
   <p>Click a key, then press the new one. Taking a key another tool already uses swaps the two.
      Modifier combinations and the reserved keys — Space, F, Enter, Esc, Del, Backspace, [ ] and Tab —

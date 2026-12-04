@@ -95,7 +95,7 @@ export interface UEApi {
   elementTypeOf(el: Typed, layer: ElementLayer, vocab: Vocab): ElementType | null;
   isBandType(typeId: string | null | undefined, vocab: Vocab): boolean;
   bandThicknessOf(typeId: string | null | undefined, vocab: Vocab): number | null;
-  migrateTypeIds<T extends MapDoc>(doc: T, types: FixedType[]): T;
+  restorePendingTypeIds<T extends MapDoc>(doc: T): T;
   defaultElementName(layer: ElementLayer, n: number): string;
   chooseType<T extends Typed>(el: T, layer: ElementLayer, typeId: string, vocab: Vocab): T;
   manualMarkOf(el: Typed, layer: ElementLayer, vocab: Vocab): "manual" | "unclassified" | null;
