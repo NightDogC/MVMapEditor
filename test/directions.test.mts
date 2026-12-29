@@ -132,7 +132,8 @@ test("export writes the structure / edge types that declare directions in elemen
   const doc = UE.migrateTypeData(file({ retry: [seg(1, "L"), seg(2)] }), TYPES);
   doc.edgeStructs[0].segs.push(seg(3, "U")); // can't come from the editor; export still drops it
   const out = UE.buildExportDoc(doc, TYPES.regions, TYPES.types, CATS);
-  assert.deepEqual(out.elementTypes, [{ id: "RetryEdge", layer: "edge", directions: ["R", "L"] }]);
+  const declared = TYPES.types.filter((t: { directions?: Dir[] }) => t.directions);
+  assert.deepEqual(out.elementTypes, declared.map((t: { id: string; layer: string; directions: Dir[] }) => ({ id: t.id, layer: t.layer, directions: t.directions })));
   assert.deepEqual(out.edgeStructs[0].segs, [seg(1, "L"), seg(2), seg(3)]);
   assert.deepEqual(out.stampCategories.types.find((t: { id: string }) => t.id === "SavePoint").directions, ["R", "L"]);
 });

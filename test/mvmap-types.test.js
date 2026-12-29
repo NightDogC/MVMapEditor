@@ -45,24 +45,24 @@ test("labels are unique within a layer, so the Type dropdown never shows two ali
   assert.equal(new Set(stampLabels).size, stampLabels.length, "stamp");
 });
 
-test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, the phase-four stamps, PlayerStart and HangPoint", () => {
+test("the importer's auto types: Landscape, DamageTerrain, JumpOffPlatform, MapConnection, RetryEdge, Zipline, the phase-four stamps, PlayerStart and HangPoint", () => {
   const auto = [
     ...TYPES.types.filter((t) => UE.importMethodOf(t.id, t.layer, V) === "auto").map((t) => `${t.layer}:${t.id}`),
     ...CATS.types.filter((t) => UE.importMethodOf(t.id, "stamp", V) === "auto").map((t) => `stamp:${t.id}`),
   ].sort();
   assert.deepEqual(auto, [
-    "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection", "edge:RetryEdge",
+    "edge:DamageEdge", "edge:JumpOffPlatform", "edge:MapConnection", "edge:RetryEdge", "edge:Zipline",
     "stamp:FlyingEnemy", "stamp:HangPoint", "stamp:MeleeEnemy", "stamp:MoneyBox", "stamp:PlayerStart", "stamp:RangedEnemy", "stamp:SavePoint", "stamp:YinYangStatue",
     "structure:DamageTerrain", "structure:Landscape",
   ]);
 });
 
-test("directions: every declaration is valid; RetryEdge faces R / L, and so do PlayerStart, SavePoint and the enemies in a new map", () => {
+test("directions: every declaration is valid; RetryEdge faces R / L, Zipline all four, and R / L for PlayerStart, SavePoint and the enemies in a new map", () => {
   for (const t of [...TYPES.types, ...CATS.types]) {
     if (t.directions !== undefined) assert.ok(UE.isDirectionDecl(t.directions), `${t.id}: ${JSON.stringify(t.directions)}`);
   }
   const declared = (list) => Object.fromEntries(list.filter((t) => t.directions).map((t) => [t.id, t.directions]));
-  assert.deepEqual(declared(TYPES.types), { RetryEdge: ["R", "L"] });
+  assert.deepEqual(declared(TYPES.types), { RetryEdge: ["R", "L"], Zipline: ["R", "L", "U", "D"] });
   assert.deepEqual(declared(V.stamp.types), { PlayerStart: ["R", "L"], SavePoint: ["R", "L"], MeleeEnemy: ["R", "L"], RangedEnemy: ["R", "L"], FlyingEnemy: ["R", "L"] });
   const retry = TYPES.types.find((t) => t.id === "RetryEdge");
   assert.equal(retry.layer, "edge");
