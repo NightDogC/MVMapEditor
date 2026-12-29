@@ -64,6 +64,7 @@
       { id: "DamageEdge", label: "刺边", layer: "edge", importMethod: "auto", color: "#e0555f", emoji: "⚠️", band: { thickness: 1 } }, // 每条线段生成一个刺（新刺类），沿地形表面描线
       { id: "HiddenArrowTrap", label: "暗箭机关", layer: "edge", importMethod: "manual", color: "#f0a13a", emoji: "🎯" }, // 画在箭射出来的那一面，人工摆放
       { id: "RetryEdge", label: "重试边", layer: "edge", importMethod: "auto", color: "#5ad0d0", emoji: "🔁", directions: ["R", "L"] }, // 每条线段生成一个 RetryPoint，玩家越过后掉进地刺回到这里；方向是重试朝向
+      { id: "Zipline", label: "滑索", layer: "edge", importMethod: "auto", color: "#b98cf0", emoji: "🚡", directions: ["R", "L", "U", "D"] }, // 每条线段生成一根滑索；箭头指向终点，竖直的线要选 U 或 D
     ],
 
     /* stamp 分类的默认值，和 UE 的 StampTypes 一一对应：types[id].tiers[tier] ↔ StampTypes[id].Tiers[tier]。
