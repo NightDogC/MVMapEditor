@@ -17,6 +17,7 @@ import { bbox } from "../geom/region.ts";
 import { segLength, distToSeg2 } from "../geom/segs.ts";
 import { TICKS, fromT } from "../geom/lattice.ts";
 import { UE, REGIONS, IMPORT_TEXT, vocabOf, type ElementType } from "../ue.ts";
+import { confirmRenumber } from "./renumber.ts";
 import { setTool } from "../tools/tool.ts";
 import { renderLists } from "./panels.ts";
 import { $, esc } from "../util.ts";
@@ -154,15 +155,24 @@ function inspectRoom(host: HTMLElement, r: Room): void {
     scheduleSave();
   };
   undoOnFocus(q("#i-name"), q("#i-notes"));
+  const code = UE.roomCode(region && region.letter, r.number) || String(r.number);
+  // Cancelling one of the confirmations below redraws the inspector: that puts the old value back and drops the focus,
+  // so the next Ctrl+Z reaches the map.
   $<Sl>("#i-area").onchange = (e) => {
+    const areaId = (e.target as Sl).value;
+    if (!confirmRenumber({ room: r.id, areaId }, `把房间「${r.name}」（${code}）从 Area「${ar.name}」换到「${areaById(areaId).name}」？`))
+      return renderInspector();
     pushUndo();
-    r.areaId = (e.target as Sl).value;
+    r.areaId = areaId;
     S.activeAreaId = r.areaId;
     commit();
   };
   $<Sl>("#i-region").onchange = (e) => {
-    pushUndo();
     const v = (e.target as Sl).value;
+    const label = (name: string | null | undefined) => UE.findRegion(REGIONS, name)?.label || name || "未设置";
+    if (!confirmRenumber({ area: ar.id, region: v || null }, `把 Area「${ar.name}」的 Region 从「${label(ar.region)}」换成「${label(v)}」？`))
+      return renderInspector();
+    pushUndo();
     if (v) ar.region = v;
     else delete ar.region;
     commit();
@@ -180,6 +190,8 @@ function inspectRoom(host: HTMLElement, r: Room): void {
       $("#i-number-err").textContent = p.error + " — kept the previous value";
       return;
     }
+    const what = p.value == null ? `清空房间「${r.name}」（${code}）的编号？` : `把房间「${r.name}」（${code}）的编号改成 ${p.value}？`;
+    if (!confirmRenumber({ room: r.id, number: p.value }, what)) return renderInspector();
     pushUndo();
     if (p.value == null) delete r.number;
     else r.number = p.value;

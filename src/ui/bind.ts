@@ -10,6 +10,7 @@ import { TICKS } from "../geom/lattice.ts";
 import { fitWorld } from "../render/view.ts";
 import { setTool } from "../tools/tool.ts";
 import { renderLists } from "./panels.ts";
+import { confirmRenumber } from "./renumber.ts";
 import { $, uid, clamp, prefs } from "../util.ts";
 
 type In = HTMLInputElement;
@@ -62,9 +63,11 @@ export function bindPanels(): void {
     if (del) {
       const id = del.dataset.delarea!;
       if (S.doc.areas.length < 2) return;
+      const rest = S.doc.areas.filter((a) => a.id !== id);
+      if (!confirmRenumber({ area: id, deleted: true }, `删除 Area「${areaById(id).name}」，里面的房间移到「${rest[0].name}」？`)) return;
       pushUndo();
-      S.doc.areas = S.doc.areas.filter((a) => a.id !== id);
-      const fallback = S.doc.areas[0].id;
+      S.doc.areas = rest;
+      const fallback = rest[0].id;
       S.doc.rooms.forEach((r) => {
         if (r.areaId === id) r.areaId = fallback;
       });

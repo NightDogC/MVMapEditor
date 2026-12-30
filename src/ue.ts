@@ -1,6 +1,6 @@
 /* Typed access to the classic scripts shared with the UE whitebox importer (mvmap-types.js, mvmap-ue.js at the repo
    root). index.html loads them before the app bundle; edit them there, not here. */
-import type { MapDoc, ElementLayer, ImportMethod, StampAnchor, Stamp, StampCategories, StampSubmenu, StampTier, StampType, Direction } from "./model/types.ts";
+import type { MapDoc, Room, ElementLayer, ImportMethod, StampAnchor, Stamp, StampCategories, StampSubmenu, StampTier, StampType, Direction } from "./model/types.ts";
 
 export interface Region {
   label: string;
@@ -63,6 +63,12 @@ export interface CategoryIdRef {
 export type CategoryIdProblem = "missing" | "locked" | "format" | "taken";
 /** Fields of a type the category panel edits. */
 export type StampTypeFields = Partial<Pick<StampType, "label" | "emoji" | "color" | "anchor" | "anchorLocked" | "directions">>;
+/** An edit that can give rooms another region or number (mvmap-ue.js renumberedRooms). */
+export type RenumberChange =
+  | { room: string; number: number | null }
+  | { room: string; areaId: string }
+  | { area: string; region: string | null }
+  | { area: string; deleted: true };
 export interface UEApi {
   usedCategoryIds(doc: MapDoc): Set<string>;
   isCategoryIdLocked(ref: CategoryIdRef, defaults: StampCategories): boolean;
@@ -83,6 +89,7 @@ export interface UEApi {
   countStampsUsing(doc: MapDoc, ref: StampUsageRef): number;
   roomCode(letter: string | null | undefined, number: number | null | undefined): string;
   parseRoomNumber(text: string): { value: number | null; error: string | null };
+  renumberedRooms(doc: MapDoc, change: RenumberChange): Room[];
   findUeFieldErrors(doc: MapDoc, regions: Region[]): string[];
   buildExportDoc(doc: MapDoc, regions: Region[], types: FixedType[], defaults: StampCategories): MapDoc;
   findRegion(regions: Region[], name: string | null | undefined): Region | null;

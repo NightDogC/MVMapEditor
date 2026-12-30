@@ -26,6 +26,25 @@
 
   const findRegion = (regions, name) => regions.find((x) => x.region === name) || null;
 
+  /** The numbered rooms that `change` gives another region or number. UE finds a room's levels by those two, so the ones
+      already imported would no longer match theirs; the UI asks before making the change when there are any. `change`:
+      - { room, number }: a room's number set (null = cleared);
+      - { room, areaId }: a room moved to another area;
+      - { area, region }: an area's region set (null = cleared);
+      - { area, deleted: true }: an area deleted, its rooms moved to another one.
+      A first number or a first region gives none: UE imports no room that lacks either. */
+  function renumberedRooms(doc, change) {
+    const numbered = (doc.rooms || []).filter((r) => isRoomNumber(r.number));
+    if (change.room != null) {
+      return numbered.filter((r) => r.id === change.room && ("areaId" in change ? r.areaId !== change.areaId : r.number !== change.number));
+    }
+    if (!change.deleted) {
+      const area = doc.areas.find((a) => a.id === change.area);
+      if (!area || area.region == null || area.region === change.region) return [];
+    }
+    return numbered.filter((r) => r.areaId === change.area);
+  }
+
   /** Problems the UE importer would trip over, as human-readable lines. Shown on file load and on export. */
   function findUeFieldErrors(doc, regions) {
     const errors = [];
@@ -833,7 +852,7 @@
     usedCategoryIds, isCategoryIdLocked, categoryIdProblem, renameCategoryId,
     addStampSubmenu, updateStampSubmenu, removeStampSubmenu, addStampType, updateStampType, moveStampType, removeStampType,
     setStampTierLabel, removeStampTiers, addStampTier, renameStampTier, removeStampTier, countStampsUsing,
-    roomCode, parseRoomNumber, findUeFieldErrors, buildExportDoc, findRegion,
+    roomCode, parseRoomNumber, renumberedRooms, findUeFieldErrors, buildExportDoc, findRegion,
     vocabOf, fillStampCategories, stampCategoryProblems, migrateTypeData, importMethodOf,
     typesForLayer, elementTypeOf, isBandType, bandThicknessOf, restorePendingTypeIds, defaultElementName, chooseType, manualMarkOf,
     typePickerSections, stampCategorySections, submenuOfType, tiersOfType, tierOf, autoNameOf, chooseTier, elementStatusOf, statusLabelOf,
