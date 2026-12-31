@@ -87,6 +87,39 @@ test("findUeFieldErrors reports an area region that is not in the region list", 
   assert.match(errs[0], /NoSuchRegion/);
 });
 
+const renumbered = (change, doc = sampleDoc()) => UE.renumberedRooms(doc, change).map((r) => r.id);
+
+test("renumberedRooms: changing or clearing a room's number", () => {
+  assert.deepEqual(renumbered({ room: "r1", number: 9 }), ["r1"]);
+  assert.deepEqual(renumbered({ room: "r1", number: null }), ["r1"]);
+  assert.deepEqual(renumbered({ room: "r1", number: 1 }), [], "the same number");
+  assert.deepEqual(renumbered({ room: "r4", number: 3 }), [], "a first number");
+  assert.deepEqual(renumbered({ room: "r4", number: null }), [], "still unset");
+});
+
+test("renumberedRooms: moving a room to another area", () => {
+  assert.deepEqual(renumbered({ room: "r1", areaId: "a2" }), ["r1"]);
+  assert.deepEqual(renumbered({ room: "r1", areaId: "a1" }), [], "the same area");
+  assert.deepEqual(renumbered({ room: "r4", areaId: "a1" }), [], "a room without a number");
+});
+
+test("renumberedRooms: changing or clearing an area's region gives its numbered rooms", () => {
+  assert.deepEqual(renumbered({ area: "a1", region: "NuoYuanZhai" }), ["r1", "r2"]);
+  assert.deepEqual(renumbered({ area: "a1", region: null }), ["r1", "r2"]);
+  assert.deepEqual(renumbered({ area: "a1", region: "XianZuCi" }), [], "the same region");
+  assert.deepEqual(renumbered({ area: "a2", region: "XianZuCi" }), [], "a first region: UE imports no room without one");
+  const d = sampleDoc();
+  d.areas[1].region = "NuoYuanZhai";
+  assert.deepEqual(renumbered({ area: "a2", region: "XianZuCi" }, d), ["r3"], "rooms without a number don't count");
+  delete d.rooms[2].number;
+  assert.deepEqual(renumbered({ area: "a2", region: "XianZuCi" }, d), [], "no numbered room in the area");
+});
+
+test("renumberedRooms: deleting an area moves its numbered rooms to another one", () => {
+  assert.deepEqual(renumbered({ area: "a1", deleted: true }), ["r1", "r2"]);
+  assert.deepEqual(renumbered({ area: "a2", deleted: true }), ["r3"]);
+});
+
 test("buildExportDoc adds region, letter and number, writing null for anything unset", () => {
   const out = UE.buildExportDoc(sampleDoc(), REGIONS);
   assert.equal(out.areas[0].region, "XianZuCi");

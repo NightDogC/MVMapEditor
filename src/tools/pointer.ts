@@ -516,6 +516,9 @@ function hudCoord(V: View, wx: number, wy: number, c: SP): string {
 }
 
 function onPointerMove(e: PointerEvent): void {
+  // The button came up where the canvas couldn't see it: pressing on the map while a changed inspector field has the
+  // focus opens that field's confirm() mid-press, and the dialog takes the pointerup.
+  if (S.drag && !e.buttons) endDrag();
   if (S.altDown !== e.altKey) {
     S.altDown = e.altKey;
     renderSnapBar();

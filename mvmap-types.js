@@ -51,7 +51,7 @@
       { id: "Landscape", label: "地形", layer: "structure", importMethod: "auto", color: "#7c879b", emoji: "🧱" }, // 生成 BP_Ground，矩形合并（2026-10-21 由 Wall/墙体 改名）
       { id: "DamageTerrain", label: "刺", layer: "structure", importMethod: "auto", color: "#e0555f", emoji: "⚠️" }, // 生成 BP_Trap_DamageTerrainVolume
       { id: "OneWayDoor", label: "单向门", layer: "structure", importMethod: "manual", color: "#c9885a", emoji: "🚪" }, // 人工摆放
-      { id: "HiddenArea", label: "隐藏区域", layer: "structure", importMethod: "manual", color: "#a97af0", emoji: "🕳️" }, // 人工摆放，对应的 MapVolume .01 也不自动生成
+      { id: "HiddenArea", label: "隐藏区域", layer: "structure", importMethod: "auto", color: "#a97af0", emoji: "🕳️" }, // 生成揭示机关和遮挡层；对应的 MapVolume .01 仍不自动生成
       { id: "MovableWallStart", label: "可移动墙体-起点", layer: "structure", importMethod: "manual", color: "#b5dedc", emoji: "⬅️" }, // 人工摆放
       { id: "MovableWallEnd", label: "可移动墙体-终点", layer: "structure", importMethod: "manual", color: "#567674", emoji: "➡️" }, // 人工摆放
       { id: "ArenaGate", label: "战斗门", layer: "structure", importMethod: "manual", color: "#ef6fb5", emoji: "⚔️" }, // 人工摆放

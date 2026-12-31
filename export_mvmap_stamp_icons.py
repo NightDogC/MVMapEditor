@@ -19,7 +19,7 @@ MVMap 占位图标导出工具 —— 把 MVMapEditor 词表里会生成占位�
       stamp 的类型取自 --map 给的地图文件（.mvmap.json，编辑器 Export 出来的）里的 stamp 分类，策划在编辑器里新建的类型
       也会导出；没给 --map、或者文件里没有 stamp 分类（五期之前的旧文件）时，用 mvmap-types.js 的默认分类
       （defaultStampCategories），和编辑器打开这种文件时补上的一样；
-    - manual 的 structure / edge 类型（如单向门、隐藏区域）。它们在编辑器地图上不画 emoji，用的是词表里给它们配的 emoji，
+    - manual 的 structure / edge 类型（如单向门、战斗门）。它们在编辑器地图上不画 emoji，用的是词表里给它们配的 emoji，
       画法和 stamp 相同。auto 的 structure / edge 类型（地形、可下落平台等）不生成占位，不导出。
 
 用法：
